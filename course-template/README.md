@@ -27,6 +27,9 @@
 Скиллы начального контура лежат в `.agents/skills/`; шаги 7–8 пока
 выполняются вручную по контракту из `AGENTS.md` и `docs/architecture.md`.
 
+Глобальные скиллы OpenCode — симлинки на `.agents/skills/`; на новой машине их
+пересоздают командой `for name in assemble-umk build-course-plan build-presentation create-ktp create-practice create-rp init-course-repository make-visuals write-lecture _shared; do ln -s "$PWD/.agents/skills/$name" ~/.config/opencode/skills/$name; done` из каталога шаблона.
+
 ## Структура
 
 | Путь | Что лежит |
