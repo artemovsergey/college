@@ -28,7 +28,7 @@
 выполняются вручную по контракту из `AGENTS.md` и `docs/architecture.md`.
 
 Глобальные скиллы OpenCode — симлинки на `.agents/skills/`; на новой машине их
-пересоздают командой `for name in assemble-umk build-course-plan build-presentation create-ktp create-practice create-rp init-course-repository make-visuals write-lecture _shared; do ln -s "$PWD/.agents/skills/$name" ~/.config/opencode/skills/$name; done` из каталога шаблона.
+пересоздают из каталога шаблона командой `mkdir -p ~/.config/opencode/skills && for name in assemble-umk build-course-plan build-presentation create-ktp create-practice create-rp init-course-repository make-visuals write-lecture _shared; do rm -rf ~/.config/opencode/skills/$name; ln -s "$PWD/.agents/skills/$name" ~/.config/opencode/skills/$name; done` (существующие записи с этими именами заменяются).
 
 ## Структура
 
