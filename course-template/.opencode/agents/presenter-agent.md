@@ -1,7 +1,7 @@
 ---
 description: Готовит презентацию к лекции — тезисы, презентации, заметки докладчика, проверка и сдача независимому методисту. Лекцию не переписывает.
 mode: all
-model: opencode-go/deepseek-v4.1-flash
+model: opencode-go/hy4-flash-free
 permissions:
   - action: edit
     resource: "*"
