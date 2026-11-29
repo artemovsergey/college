@@ -1,7 +1,7 @@
 ---
 description: Готовит презентацию к лекции — исходник слайдов, яркая колода, заметки докладчика, проверка и сдача независимому методисту. Лекцию не переписывает.
 mode: all
-model: opencode/deepseek-v4.1-flash-free
+model: deepseek/deepseek-flash
 permissions:
   - action: edit
     resource: "*"

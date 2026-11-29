@@ -1,7 +1,7 @@
 ---
 description: Собирает plan.yml из КТП и заготовок занятий — планировщик этапа build-course-plan, материалы не пишет
 mode: all
-model: opencode/deepseek-v4.1-flash-free
+model: deepseek/deepseek-flash
 permissions:
   - action: edit
     resource: "*"

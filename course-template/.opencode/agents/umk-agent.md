@@ -1,7 +1,7 @@
 ---
 description: Сборщик УМК — собирает учебно-методический комплекс из готовых материалов, проверяет состав и сдаёт методисту. Материалы не пишет.
 mode: all
-model: opencode/deepseek-v4.1-flash-free
+model: deepseek/deepseek-flash
 permissions:
   - action: edit
     resource: "*"

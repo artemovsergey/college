@@ -1,13 +1,12 @@
 # Перевод агентов пайплайна на доступные модели
 
-> **Обновлено 2026-11-29.** Актуальное распределение: **все роли** на
-> `opencode/deepseek-v4.1-flash-free` (OpenCode Zen). Причина: месячная квота
-> подписки Go выбрана, прямой ключ DeepSeek в opencode отозван, а Zen-маршрут
-> проверен живыми запросами — текст, изображения и код работают. `deepseek-v4-pro`
-> не используется: индекс 23.1 против 32.4, дороже в 3.3–4.4 раза, изображения не
-> поддерживает. Значения ниже (`hy4-flash-free` для трёх ролей материала) —
-> историческое решение от 2026-11-28, оставлено как запись хода. Актуальная
-> таблица — в `AGENTS.md`, §3 «Роли и скиллы».
+> **Обновлено 2026-11-29.** Все роли переведены на `deepseek/deepseek-flash` —
+> прямой API DeepSeek (`https://api.deepseek.com`), та же модель, на которой
+> работают bb-треды. Проверено живыми запросами: текст и изображения. Резервные
+> маршруты: `opencode/deepseek-v4.1-flash-free` (Zen, бесплатно) и
+> `opencode-go/deepseek-v4.1-flash` (квота Go). `deepseek-v4-pro` не
+> используется: индекс 23.1 против 32.4, дороже в 3.3–4.4 раза, без изображений.
+> Актуальная таблица — в `AGENTS.md`, §3 «Роли и скиллы».
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
