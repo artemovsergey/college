@@ -1,0 +1,21 @@
+# Проверка внешних ссылок в Markdown (CI job "links").
+# Ключи соответствуют lychee 0.24.x — версия закреплена в
+# .github/workflows/quality.yml (inputs.lycheeVersion).
+# Локальный прогон:
+#   docker run --rm -v "$PWD":/repo -w /repo lycheeverse/lychee:0.24.2 \
+#     --config /repo/lychee.toml --no-progress './**/*.md'
+
+max_retries = 2
+retry_wait_time = 2
+timeout = 30
+
+# 206 — частичный ответ CDN, 429 — тротлинг: ссылка жива, но лимит запросов.
+accept = ["200", "206", "429"]
+
+exclude = [
+  # Каталожные записи издательств ЭБС отдают краулеру таймаут вместо страницы
+  # книги, поэтому результат проверки ничего не говорит о самой ссылке.
+  # Такие URL сверяются вручную по syllabus/sources.yml.
+  '^https://book\.ru/',
+  '^https://e\.lanbook\.com/',
+]
