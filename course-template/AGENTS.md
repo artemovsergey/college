@@ -57,22 +57,25 @@ course-<slug>/
 
 | Роль | Агент | Модель | Скилл | Результат |
 |------|-------|--------|-------|-----------|
-| Архитектор курса | `course-architect-agent` | `deepseek-v4-pro` | `init-course-repository` | репозиторий, `course.yaml`, `AGENTS.md`, заготовка CI |
-| Архитектор курса | `course-architect-agent` | `deepseek-v4-pro` | `create-rp` | `syllabus/rp.*`, `normative.yml`, `outcomes.yml` |
-| Архитектор курса | `course-architect-agent` | `deepseek-v4-pro` | `create-ktp` | `syllabus/ktp.*`, заготовки занятий |
+| Архитектор курса | `course-architect-agent` | `deepseek-v4.1-flash` | `init-course-repository` | репозиторий, `course.yaml`, `AGENTS.md`, заготовка CI |
+| Архитектор курса | `course-architect-agent` | `deepseek-v4.1-flash` | `create-rp` | `syllabus/rp.*`, `normative.yml`, `outcomes.yml` |
+| Архитектор курса | `course-architect-agent` | `deepseek-v4.1-flash` | `create-ktp` | `syllabus/ktp.*`, заготовки занятий |
 | Планировщик | `course-planner-agent` | `deepseek-v4.1-flash` | `build-course-plan` | `plan.yml` |
 | Лектор | `lecturer-agent` | `deepseek-v4.1-flash` | `write-deep-lecture` | `lecture-NN.md` |
 | Практик | `practitioner-agent` | `deepseek-v4.1-flash` | `write-guided-practice` | `practice-NN.md`, `selfwork-NN.md` |
 | Презентатор | `presenter-agent` | `deepseek-v4.1-flash` | `build-presentation` | `presentation-NN.md` |
 | Сборщик колоды | `react-deck-agent` | `deepseek-v4.1-flash` | `build-react-deck` | `presentations/built/<lesson-id>/` |
 | Сборщик УМК | `umk-agent` | `deepseek-v4.1-flash` | `assemble-umk` | `dist/umk/*.docx`, `*.pdf` |
-| Методист | `methodist-agent` | `deepseek-v4-pro` | — | отчёт по рубрике, без правки файлов |
+| Методист | `methodist-agent` | `hy4` | — | отчёт по рубрике, без правки файлов |
 
 Модели заданы в frontmatter агентов (`.opencode/agents/*.md`, провайдер
-`opencode-go`) и продублированы в `~/.config/opencode/agents/`. Массовую работу
-(лекции, практики, колоды, сборка) делает быстрый `deepseek-v4.1-flash`;
-нормативку, часы и независимую проверку — `deepseek-v4-pro`. Менять модель
-роли — решение преподавателя, а не агента.
+`opencode-go`) и продублированы в `~/.config/opencode/agents/`. Вся работа идёт
+на `deepseek-v4.1-flash` (Индекс AA 32.4, vision есть, 2500 параллельных
+запросов). Исключение одно: методист сидит на `hy4` (34.6) — проверяющий должен
+быть из другой семьи моделей и сильнее исполнителя, иначе он повторяет те же
+ошибки. `deepseek-v4-pro` (23.1) не используется: он слабее flash по индексу,
+дороже в 3.3–4.4 раза и не поддерживает изображения. Менять модель роли —
+решение преподавателя, а не агента.
 
 Все роли контура 0–5 реализованы: репозиторий, РП, КТП, `plan.yml`,
 материалы (лекция, практика, колода) и сборка УМК. Каждая роль проверяется по
