@@ -1,5 +1,12 @@
 # Перевод агентов пайплайна на доступные модели
 
+> **Обновлено 2026-11-29.** Актуальное распределение: «рабочая лошадка» —
+> `opencode-go/deepseek-v4.1-flash` для лектора, практика, презентатора, сборщика
+> колоды, планировщика и сборщика УМК; `opencode-go/deepseek-v4-pro` для
+> архитектора курса и методиста. Значения ниже (`hy4-flash-free` для трёх ролей
+> материала) — историческое решение от 2026-11-28, оставлено как запись хода.
+> Актуальная таблица — в `AGENTS.md`, §3 «Роли и скиллы».
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Заменить модели всех семи агентов пайплайна на модель текущего треда и активные модели DeepSeek.

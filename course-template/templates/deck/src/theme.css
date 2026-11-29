@@ -1,0 +1,292 @@
+/* Тема колоды курса. Палитра и типографика — docs/visual-style.md. */
+
+:root {
+  --ink: #0f2740;
+  --accent: #14b8a6;
+  --warn: #f59e0b;
+  --code-bg: #0b1220;
+  --paper: #f8fafc;
+  --muted: #64748b;
+  --line: #dbe3ec;
+}
+
+body {
+  margin: 0;
+  font-family: Inter, 'DejaVu Sans', sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.reveal {
+  font-family: Inter, 'DejaVu Sans', sans-serif;
+  font-size: 25px;
+  color: var(--ink);
+}
+
+.reveal .slides {
+  text-align: left;
+}
+
+.reveal .slides section {
+  box-sizing: border-box;
+  padding: 56px 64px 72px;
+  background: var(--paper);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 18px;
+}
+
+/* Заголовок-утверждение: одинаково на всех типах слайдов. */
+.reveal h1,
+.reveal h2 {
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  margin: 0;
+  line-height: 1.15;
+}
+
+.reveal h1 {
+  font-size: 52px;
+}
+
+.reveal h2 {
+  font-size: 38px;
+  border-left: 8px solid var(--accent);
+  padding-left: 20px;
+}
+
+.reveal h3 {
+  font-size: 24px;
+  color: var(--muted);
+  text-transform: none;
+  margin: 0 0 8px;
+}
+
+.reveal ul,
+.reveal ol {
+  margin: 0;
+  padding-left: 26px;
+}
+
+.reveal li {
+  font-size: 25px;
+  line-height: 1.45;
+  margin: 10px 0;
+}
+
+.reveal li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.reveal ol li::marker {
+  color: var(--warn);
+}
+
+/* Подписи и служебный текст. */
+.reveal .caption,
+.reveal .meta,
+.reveal .subtitle {
+  color: var(--muted);
+  font-size: 19px;
+  margin: 0;
+}
+
+.reveal .subtitle {
+  font-size: 26px;
+  color: var(--ink);
+}
+
+/* Титульный слайд: тёмный фон и акцентная полоса. */
+.reveal .slide-title {
+  justify-content: center;
+  background: linear-gradient(135deg, #0f2740 0%, #14395c 100%);
+  color: var(--paper);
+}
+
+.reveal .slide-title h1 {
+  color: var(--paper);
+  font-size: 46px;
+  max-width: 900px;
+}
+
+.reveal .slide-title .subtitle,
+.reveal .slide-title .meta {
+  color: #cbd5e1;
+}
+
+.reveal .slide-title::after {
+  content: '';
+  position: absolute;
+  left: 64px;
+  bottom: 96px;
+  width: 160px;
+  height: 6px;
+  background: var(--accent);
+}
+
+/* Тезис + визуал в две колонки. */
+.reveal .slide-thesis.split {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 32px;
+  align-items: start;
+}
+
+.reveal .visual img,
+.reveal .slide-diagram img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.reveal .visual figcaption,
+.reveal .slide-diagram figcaption {
+  color: var(--muted);
+  font-size: 17px;
+  margin-top: 10px;
+}
+
+.reveal .slide-diagram {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reveal .slide-diagram img {
+  flex: 1;
+  object-fit: contain;
+  max-height: 480px;
+}
+
+/* Код: тёмная плашка, моноширинный шрифт, 12 строк максимум. */
+.reveal pre {
+  width: 100%;
+  margin: 0;
+  box-shadow: none;
+  font-size: 19px;
+}
+
+.reveal pre code {
+  background: var(--code-bg);
+  color: #e2e8f0;
+  border-radius: 12px;
+  padding: 22px 24px;
+  max-height: 440px;
+  line-height: 1.4;
+  font-family: 'JetBrains Mono', Consolas, monospace;
+}
+
+/* Сравнение «ломается / работает». */
+.reveal .slide-compare .columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.reveal .card {
+  border-radius: 12px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.reveal .card.bad {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.reveal .card.good {
+  border-color: #5eead4;
+  background: #f0fdfa;
+}
+
+.reveal .card pre code {
+  padding: 14px 16px;
+  font-size: 16px;
+}
+
+.reveal .card p {
+  font-size: 18px;
+  color: var(--muted);
+  margin: 10px 0 0;
+}
+
+/* Симптом: сообщение об ошибке. */
+.reveal .error-line code {
+  background: #3b1d1d;
+  color: #fecaca;
+  border-left: 6px solid #ef4444;
+  font-size: 18px;
+}
+
+/* Цифра. */
+.reveal .slide-stat {
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.reveal .slide-stat .value {
+  font-size: 128px;
+  font-weight: 800;
+  color: var(--accent);
+  margin: 0;
+  line-height: 1;
+}
+
+.reveal .slide-stat .unit {
+  font-size: 48px;
+  color: var(--warn);
+  margin-left: 12px;
+}
+
+/* Вопрос с ответом. */
+.reveal .slide-question .question {
+  font-size: 28px;
+  border-left: 6px solid var(--warn);
+  padding-left: 18px;
+}
+
+.reveal .slide-question .answer {
+  font-size: 24px;
+  color: var(--ink);
+  background: #ecfdf5;
+  border-radius: 10px;
+  padding: 16px 20px;
+}
+
+/* Резюме. */
+.reveal .slide-recap li {
+  font-size: 26px;
+}
+
+.reveal .slide-recap li::marker {
+  content: '→ ';
+  color: var(--warn);
+}
+
+/* Полоса раздела и номер слайда внизу. */
+.reveal .slide-number {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.reveal .progress span {
+  background: var(--accent);
+  height: 5px;
+}
+
+.reveal .controls {
+  color: var(--accent);
+}
+
+.reveal .notes {
+  display: none;
+}

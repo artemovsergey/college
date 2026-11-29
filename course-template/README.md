@@ -19,16 +19,18 @@
    `ktp.docx` и заготовки занятий. Проверка — та же рубрика.
 6. **Собрать план.** Скилл `build-course-plan` (агент `course-planner-agent`)
    делает `plan.yml` из КТП и frontmatter. Руками `plan.yml` не правится.
-7. **Писать материалы** по скиллам `write-lecture`, `create-practice`,
-   `build-presentation`. Каждый материал проходит методиста.
+7. **Писать материалы** по скиллам `write-deep-lecture`,
+   `write-guided-practice`, `build-react-deck`. Стиль — `docs/writing-style.md`,
+   визуалы — `docs/visual-style.md`, тема колоды — `templates/deck/`.
+   Каждый материал проходит методиста и ворота `scripts/check_materials.py`.
 8. **Собрать УМК** скиллом `assemble-umk` (агент
    `umk-agent`) в `dist/umk/`.
 
-Скиллы начального контура лежат в `.agents/skills/`; шаги 7–8 пока
-выполняются вручную по контракту из `AGENTS.md` и `docs/architecture.md`.
+Скиллы лежат в `.agents/skills/`; шаги 7–8 выполняются по контракту из
+`AGENTS.md` и `docs/architecture.md`.
 
 Глобальные скиллы OpenCode — симлинки на `.agents/skills/`; на новой машине их
-пересоздают из каталога шаблона командой `mkdir -p ~/.config/opencode/skills && for name in assemble-umk build-course-plan build-presentation create-ktp create-practice create-rp init-course-repository make-visuals write-lecture _shared; do rm -rf ~/.config/opencode/skills/$name; ln -s "$PWD/.agents/skills/$name" ~/.config/opencode/skills/$name; done` (существующие записи с этими именами заменяются).
+пересоздают из каталога шаблона командой `mkdir -p ~/.config/opencode/skills && for name in assemble-umk build-course-plan build-presentation build-react-deck create-ktp create-practice create-rp init-course-repository make-visuals write-lecture write-deep-lecture write-guided-practice _shared; do rm -rf ~/.config/opencode/skills/$name; ln -s "$PWD/.agents/skills/$name" ~/.config/opencode/skills/$name; done` (существующие записи с этими именами заменяются).
 
 ## Структура
 
@@ -44,7 +46,10 @@
 | `syllabus/competency-matrix.md` | матрица компетенций и занятий |
 | `course/chapter-NN/` | лекции, практики, СР, презентации, тесты, `assets/` |
 | `projects/` | сквозные проекты и эталонные решения |
-| `templates/` | Word-шаблоны РП, КТП и титульного листа |
+| `templates/` | Word-шаблоны РП, КТП и титульного листа, `templates/deck/` — тема колоды |
+| `docs/writing-style.md` | стиль материалов: как объяснять, что запрещено |
+| `docs/visual-style.md` | палитра, типографика, схемы, скриншоты |
+| `scripts/check_materials.py` | ворота качества: повторы, обрезка, шаги, колода |
 | `.agents/skills/` | скиллы, переносимые между оболочками |
 | `.opencode/agents/` | агенты OpenCode |
 | `docs/` | архитектура, отчёты, служебные документы |
@@ -66,12 +71,16 @@
 ## Команды
 
 ```bash
+python3 scripts/check_materials.py .            # ворота качества материалов
+python3 scripts/test_check_materials.py         # тесты самих ворот
 node scripts/shot.mjs --command "dotnet --version"
 dotnet test projects/01-intro/tests
 ```
 
-Автоматическая сборка и QA пока не настроены: проверка идёт по чек-листам
-из `AGENTS.md`.
+Проверка материалов автоматизирована воротами `scripts/check_materials.py`:
+повторы и шаблонные фразы, обрезка «…», склейки слов, шаги практики без
+проверки, противоречия в вариантах, слайды без заметок и без визуалов.
+Остальное — по чек-листам из `AGENTS.md` и скиллов.
 
 ## Правила
 

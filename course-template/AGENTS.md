@@ -55,21 +55,28 @@ course-<slug>/
 
 ## 3. Роли и скиллы
 
-| Роль | Агент | Скилл | Результат |
-|------|-------|-------|-----------|
-| Архитектор курса | `course-architect-agent` | `init-course-repository` | репозиторий, `course.yaml`, `AGENTS.md`, заготовка CI |
-| Архитектор курса | `course-architect-agent` | `create-rp` | `syllabus/rp.*`, `normative.yml`, `outcomes.yml` |
-| Архитектор курса | `course-architect-agent` | `create-ktp` | `syllabus/ktp.*`, заготовки занятий |
-| Планировщик | `course-planner-agent` | `build-course-plan` | `plan.yml` |
-| Лектор | `lecturer-agent` | `write-lecture` | `lecture-NN.md` |
-| Практик | `practitioner-agent` | `create-practice` | `practice-NN.md`, `selfwork-NN.md` |
-| Презентатор | `presenter-agent` | `build-presentation` | `presentation-NN.md` |
-| Сборщик УМК | `umk-agent` | `assemble-umk` | `dist/umk/*.docx`, `*.pdf` |
-| Методист | `methodist-agent` | — | отчёт по рубрике, без правки файлов |
+| Роль | Агент | Модель | Скилл | Результат |
+|------|-------|--------|-------|-----------|
+| Архитектор курса | `course-architect-agent` | `deepseek-v4-pro` | `init-course-repository` | репозиторий, `course.yaml`, `AGENTS.md`, заготовка CI |
+| Архитектор курса | `course-architect-agent` | `deepseek-v4-pro` | `create-rp` | `syllabus/rp.*`, `normative.yml`, `outcomes.yml` |
+| Архитектор курса | `course-architect-agent` | `deepseek-v4-pro` | `create-ktp` | `syllabus/ktp.*`, заготовки занятий |
+| Планировщик | `course-planner-agent` | `deepseek-v4.1-flash` | `build-course-plan` | `plan.yml` |
+| Лектор | `lecturer-agent` | `deepseek-v4.1-flash` | `write-deep-lecture` | `lecture-NN.md` |
+| Практик | `practitioner-agent` | `deepseek-v4.1-flash` | `write-guided-practice` | `practice-NN.md`, `selfwork-NN.md` |
+| Презентатор | `presenter-agent` | `deepseek-v4.1-flash` | `build-presentation` | `presentation-NN.md` |
+| Сборщик колоды | `react-deck-agent` | `deepseek-v4.1-flash` | `build-react-deck` | `presentations/built/<lesson-id>/` |
+| Сборщик УМК | `umk-agent` | `deepseek-v4.1-flash` | `assemble-umk` | `dist/umk/*.docx`, `*.pdf` |
+| Методист | `methodist-agent` | `deepseek-v4-pro` | — | отчёт по рубрике, без правки файлов |
 
-Начальный контур реализован: `course-architect-agent`, `methodist-agent`,
-`init-course-repository`, `create-rp`, `create-ktp`. Остальные роли появятся
-вместе со скиллами материалов и проверяются по тому же контракту.
+Модели заданы в frontmatter агентов (`.opencode/agents/*.md`, провайдер
+`opencode-go`) и продублированы в `~/.config/opencode/agents/`. Массовую работу
+(лекции, практики, колоды, сборка) делает быстрый `deepseek-v4.1-flash`;
+нормативку, часы и независимую проверку — `deepseek-v4-pro`. Менять модель
+роли — решение преподавателя, а не агента.
+
+Все роли контура 0–5 реализованы: репозиторий, РП, КТП, `plan.yml`,
+материалы (лекция, практика, колода) и сборка УМК. Каждая роль проверяется по
+тому же контракту: скилл + ворота этапа + независимый методист.
 
 Новый инструмент или агент вводится только после измерения «с ним / без него».
 Проверка остаётся на границе этапа, а не после каждого действия агента;
@@ -82,7 +89,7 @@ course-<slug>/
 | Репозиторий | `course-architect-agent` | структура на месте, `course.yaml` заполнен, секретов нет |
 | РП | `methodist-agent`, рубрика «РП/КТП» | часы сходятся, компетенции покрыты, разделы шаблона на месте, нет `{{ }}` и `TODO` |
 | КТП | `methodist-agent`, рубрика «РП/КТП» | часы семестра сходятся, практика идёт после лекции-опоры, нет раздела без практики |
-| Материал | `methodist-agent`, рубрика «материал» | структура, факты, код, визуалы и вопросы соответствуют скиллу |
+| Материал | `methodist-agent`, рубрика «материал» + `scripts/check_materials.py` | стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
 | УМК | `methodist-agent`, рубрика «оформление» | титул, содержание, приложения и источники на месте; сборка без ошибок |
 
 После методиста результат смотрит преподаватель. Без его решения нельзя менять
@@ -104,6 +111,9 @@ course-<slug>/
 - Скриншот — только фактический прогон; чужие данные и токены вырезаны.
 - `TODO` и заглушки запрещены. Если скриншота нет, ставится явная пометка
   `> **Скриншот отсутствует:**` с причиной.
+- Материал пишется по `docs/writing-style.md`: объяснение, а не отчёт о теме.
+  Повтор абзаца, секция-наполнитель, обрезка «…» и шаблонная фраза вместо
+  объяснения — блокер.
 
 ## 6. Готовность
 
