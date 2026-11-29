@@ -1,7 +1,7 @@
 ---
 description: Пишет учебную лекцию по одному занятию из plan.yml, проверяет по чек-листу и возвращает отчёт. Практики, СР и презентации не пишет.
 mode: all
-model: opencode-go/deepseek-v4.1-flash
+model: opencode/deepseek-v4.1-flash-free
 permissions:
   - action: edit
     resource: "*"

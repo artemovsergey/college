@@ -1,7 +1,7 @@
 ---
 description: Собирает яркую интерактивную колоду к готовой лекции — слайды по визуальному стандарту, тема курса, анимации, заметки докладчика, PDF для печати. Лекцию и факты не переписывает.
 mode: all
-model: opencode-go/deepseek-v4.1-flash
+model: opencode/deepseek-v4.1-flash-free
 permissions:
   - action: edit
     resource: "*"
