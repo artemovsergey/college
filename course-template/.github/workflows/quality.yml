@@ -47,12 +47,13 @@ jobs:
       - name: Test reference solutions
         run: |
           found=0
-          for project in solutions/*/tests/*.csproj; do
-            [ -e "$project" ] || continue
+          # Эталон практики — решение из нескольких проектов, тестовый
+          # проект лежит на любой глубине внутри solutions/*/tests/.
+          while IFS= read -r project; do
             found=1
             echo "== $project"
             dotnet test "$project" --nologo --verbosity quiet
-          done
+          done < <(find solutions -path '*/tests/*' -name '*.csproj' -not -path '*/obj/*')
           for dir in solutions/*/; do
             [ -f "$dir/package.json" ] || continue
             found=1
