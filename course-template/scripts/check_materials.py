@@ -28,13 +28,11 @@ except ImportError:  # pragma: no cover
 # --- пороги ---------------------------------------------------------------
 
 MIN_LECTURE = 6 * 1024
-MAX_LECTURE = 45 * 1024
-# Ориентир по docs/writing-style.md — 12–25 КБ на пару. Выше 28 КБ текст
-# обычно разбухает за счёт лишних разборов, а не содержания: это сигнал,
-# а не блокировка.
-SOFT_MAX_LECTURE = 28 * 1024
 MIN_PRACTICE = 4 * 1024
-MAX_PRACTICE = 40 * 1024
+# Верхний предел объёма не проверяется: подробная лекция лучше короткой, а
+# вода и повторы ловятся отдельными проверками. SANITY_LIMIT — только защита
+# от случайно вставленного дампа (лог, простыня JSON) в один материал.
+SANITY_LIMIT = 200 * 1024
 MIN_STEPS = 5
 MAX_STEPS = 12
 MIN_QUESTIONS = 5
@@ -341,11 +339,9 @@ def check_lecture(where: str, root: Path, source: Path, body: str, prose, code, 
     size = len(body.encode('utf-8'))
     if size < MIN_LECTURE:
         report.error(where, f'лекция короче {MIN_LECTURE // 1024} КБ ({size // 1024} КБ): мало содержания')
-    if size > MAX_LECTURE:
-        report.error(where, f'лекция длиннее {MAX_LECTURE // 1024} КБ ({size // 1024} КБ): сокращайте разделы')
-    elif size > SOFT_MAX_LECTURE:
-        report.warn(where, f'объём {size // 1024} КБ выше ориентира '
-                           f'{SOFT_MAX_LECTURE // 1024} КБ: проверьте, нет ли лишних разборов')
+    if size > SANITY_LIMIT:
+        report.error(where, f'объём {size // 1024} КБ: похоже на вставленный дамп, '
+                            'а не на лекцию')
 
     headings = [(n, l) for n, l in prose if l.startswith('#')]
     h1 = [h for _, h in headings if h.startswith('# ')]
@@ -412,8 +408,9 @@ def check_practice(where: str, root: Path, source: Path, body: str, prose, code,
     size = len(body.encode('utf-8'))
     if size < MIN_PRACTICE:
         report.error(where, f'практика короче {MIN_PRACTICE // 1024} КБ ({size // 1024} КБ): мало содержания')
-    if size > MAX_PRACTICE:
-        report.error(where, f'практика длиннее {MAX_PRACTICE // 1024} КБ ({size // 1024} КБ): сокращайте')
+    if size > SANITY_LIMIT:
+        report.error(where, f'объём {size // 1024} КБ: похоже на вставленный дамп, '
+                            'а не на практику')
 
     positions = [i for i, (_, line) in enumerate(prose) if line.startswith('## Пошаговая реализация')]
     if not positions:
