@@ -1,7 +1,7 @@
 ---
 description: Независимый методист — проверяет РП и КТП по рубрике «РП/КТП», возвращает замечания и вердикт без права правки файлов.
 mode: subagent
-model: deepseek/deepseek-flash
+model: opencode-go/hy4-flash-free
 permissions:
   - action: edit
     resource: "*"
