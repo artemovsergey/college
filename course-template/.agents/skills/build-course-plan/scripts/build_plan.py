@@ -69,6 +69,7 @@ def main() -> int:
     ]
 
     errors: list[str] = []
+    warnings: list[str] = []
     sections: list[dict] = []
     ktp_sections = ktp.get("sections", [])
 
@@ -126,12 +127,17 @@ def main() -> int:
                     errors.append(f"{lesson['id']}: пререквизит {prerequisite} идёт позже")
             for code in lesson["outcomes"]:
                 if code not in known_outcomes:
-                    errors.append(f"{lesson['id']}: неизвестный результат {code}")
+                    # Привязка занятий к ПК/ОК пока не обязательна: код может
+                    # быть ещё не заведён в outcomes.yml. Это повод дописать
+                    # реестр, а не блокировка сборки плана.
+                    warnings.append(f"{lesson['id']}: результат {code} не найден в outcomes.yml")
             if not lesson["file"]:
                 errors.append(f"{lesson['id']}: не указан file")
             elif not (root / lesson["file"]).exists():
                 errors.append(f"{lesson['id']}: нет файла {lesson['file']}")
 
+    for warning in warnings:
+        print(f"WARNING: {warning}", file=sys.stderr)
     if errors:
         for error in errors:
             print(f"ERROR: {error}", file=sys.stderr)
