@@ -22,7 +22,8 @@
 7. **Писать материалы** по скиллам `write-deep-lecture`,
    `write-guided-practice`, `build-react-deck`. Стиль — `docs/writing-style.md`,
    визуалы — `docs/visual-style.md`, тема колоды — `templates/deck/`.
-   Каждый материал проходит методиста и ворота `scripts/check_materials.py`.
+   Каждый материал проходит методиста и ворота `scripts/check_materials.py`;
+   команды лекции сверяются с реальным прогоном через `scripts/exec_examples.py`.
 8. **Собрать УМК** скиллом `assemble-umk` (агент
    `umk-agent`) в `dist/umk/`.
 
