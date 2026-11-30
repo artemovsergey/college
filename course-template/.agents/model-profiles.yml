@@ -1,0 +1,34 @@
+# Профили моделей по ролям.
+#
+# Модель — настройка, а не часть содержания курса. Здесь один список: какая
+# модель играет какую роль. Применяется командой:
+#
+#   python3 scripts/set_agents_model.py --profile deepseek
+#   python3 scripts/set_agents_model.py --profile deepseek --global
+#   python3 scripts/set_agents_model.py --model anthropic/claude-opus-5.5 \
+#       --except methodist-agent
+#
+# Менять модель роли — решение преподавателя, а не агента.
+
+profiles:
+  # По умолчанию: материалы и колода на DeepSeek V4.1 Flash (прямой API),
+  # методист — на другой модели, чтобы не повторять слепые пятна исполнителя.
+  deepseek:
+    description: "Рабочий профиль: flash на материалах, hy4 на ревью"
+    roles:
+      "*": deepseek/deepseek-flash
+      methodist-agent: opencode-go/hy4-flash-free
+
+  # Бесплатный резерв: работает без оплаты и без VPN, но не читает изображения
+  # и слабее в механике. Скриншоты и PDF в этом профиле проверяет человек.
+  hy4-free:
+    description: "Резерв без оплаты: все роли на hy4-flash-free"
+    roles:
+      "*": opencode-go/hy4-flash-free
+
+# Как добавить профиль:
+#   1. проверить каждую модель живым запросом;
+#   2. дописать блок в profiles;
+#   3. прогнать замер: одно занятие двумя профилями, сравнить ворота, находки
+#      методиста, время и стоимость;
+#   4. записать результат в docs/model-portability.md, раздел «Замеры».

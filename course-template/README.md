@@ -31,6 +31,12 @@
 Скиллы лежат в `.agents/skills/`; шаги 7–8 выполняются по контракту из
 `AGENTS.md` и `docs/architecture.md`.
 
+Модель роли — настройка, а не часть содержания. Профили лежат в
+`.agents/model-profiles.yml`, применяются
+`python3 scripts/set_agents_model.py --profile deepseek` (и `--global` для
+`~/.config/opencode/agents/`). Что требуется от модели и как сравнивать
+модели между собой — `docs/model-portability.md`.
+
 Глобальные скиллы OpenCode — симлинки на `.agents/skills/`; на новой машине их
 пересоздают из каталога шаблона командой `mkdir -p ~/.config/opencode/skills && for name in assemble-umk build-course-plan build-presentation build-react-deck create-ktp create-practice create-rp init-course-repository make-visuals write-lecture write-deep-lecture write-guided-practice _shared; do rm -rf ~/.config/opencode/skills/$name; ln -s "$PWD/.agents/skills/$name" ~/.config/opencode/skills/$name; done` (существующие записи с этими именами заменяются).
 

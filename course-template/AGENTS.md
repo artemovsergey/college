@@ -58,54 +58,31 @@ course-<slug>/
 
 ## 3. Роли и скиллы
 
-| Роль | Агент | Модель | Скилл | Результат |
-|------|-------|--------|-------|-----------|
-| Архитектор курса | `course-architect-agent` | `deepseek-flash` (прямой API) | `init-course-repository` | репозиторий, `course.yaml`, `AGENTS.md`, заготовка CI |
-| Архитектор курса | `course-architect-agent` | `deepseek-flash` (прямой API) | `create-rp` | `syllabus/rp.*`, `normative.yml`, `outcomes.yml` |
-| Архитектор курса | `course-architect-agent` | `deepseek-flash` (прямой API) | `create-ktp` | `syllabus/ktp.*`, заготовки занятий |
-| Планировщик | `course-planner-agent` | `deepseek-flash` (прямой API) | `build-course-plan` | `plan.yml` |
-| Лектор | `lecturer-agent` | `deepseek-flash` (прямой API) | `write-deep-lecture` | `lecture-NN.md` |
-| Практик | `practitioner-agent` | `deepseek-flash` (прямой API) | `write-guided-practice` | `practice-NN.md`, `selfwork-NN.md` |
-| Презентатор | `presenter-agent` | `deepseek-flash` (прямой API) | `build-presentation` | `presentation-NN.md` |
-| Сборщик колоды | `react-deck-agent` | `deepseek-flash` (прямой API) | `build-react-deck` | `presentations/built/<lesson-id>/` |
-| Сборщик УМК | `umk-agent` | `deepseek-flash` (прямой API) | `assemble-umk` | `dist/umk/*.docx`, `*.pdf` |
-| Методист | `methodist-agent` | `hy4-flash-free` (OpenCode, бесплатная) | — | отчёт по рубрике, без правки файлов |
-| Слепой студент | `student-agent` | `deepseek-flash` (прямой API) | — | `docs/student-run-<id>.md`: где практика непроходима |
+| Роль | Агент | Скилл | Результат |
+|------|-------|-------|-----------|
+| Архитектор курса | `course-architect-agent` | `init-course-repository` | репозиторий, `course.yaml`, `AGENTS.md`, заготовка CI |
+| Архитектор курса | `course-architect-agent` | `create-rp` | `syllabus/rp.*`, `normative.yml`, `outcomes.yml` |
+| Архитектор курса | `course-architect-agent` | `create-ktp` | `syllabus/ktp.*`, заготовки занятий |
+| Планировщик | `course-planner-agent` | `build-course-plan` | `plan.yml` |
+| Лектор | `lecturer-agent` | `write-deep-lecture` | `lecture-NN.md` |
+| Практик | `practitioner-agent` | `write-guided-practice` | `practice-NN.md`, `selfwork-NN.md` |
+| Презентатор | `presenter-agent` | `build-presentation` | `presentation-NN.md` |
+| Сборщик колоды | `react-deck-agent` | `build-react-deck` | `presentations/built/<lesson-id>/` |
+| Сборщик УМК | `umk-agent` | `assemble-umk` | `dist/umk/*.docx`, `*.pdf` |
+| Методист | `methodist-agent` | — | отчёт по рубрике, без правки файлов |
+| Слепой студент | `student-agent` | — | `docs/student-run-<id>.md`: где практика непроходима |
 
-Модели заданы в frontmatter агентов (`.opencode/agents/*.md`) и продублированы
-в `~/.config/opencode/agents/`. Роли материала и колоды сидят на
-`deepseek/deepseek-flash` (DeepSeek-V4.1-Flash-1017, прямой API
-`https://api.deepseek.com`): это тот же провайдер и та же модель, на которой
-работают сами bb-треды, поэтому поведение агента и преподавателя совпадает.
-Проверено живыми запросами: текст отвечает, изображение (скриншот фактического
-прогона) читается, то есть скриншоты и PDF колод можно проверять глазами.
-Исключение — методист: он работает на `opencode-go/hy4-flash-free`, чтобы не
-повторять слепые пятна исполнителя.
+Модель — настройка, а не часть содержания. Она задаётся профилем в
+`.agents/model-profiles.yml` и применяется
+`python3 scripts/set_agents_model.py --profile <имя>`; в репозитории и в
+`~/.config/opencode/agents/` модели продублированы, скрипт правит оба места.
+Требования к модели, поведение без vision и shell, протокол сравнения моделей —
+`docs/model-portability.md`. Менять модель роли — решение преподавателя.
 
-Что важно помнить при смене модели:
-
-- `opencode/deepseek-v4.1-flash-free` — тот же V4.1 Flash через OpenCode Zen,
-  бесплатно. Резерв, если кончится баланс DeepSeek; класс обслуживания ниже.
-- `opencode-go/deepseek-v4.1-flash` и `opencode-go/hy4` — тоже рабочие, но
-  упираются в месячную квоту подписки Go.
-- `deepseek-v4-pro` (индекс AA 23.1) слабее flash (32.4), дороже в 3.3–4.4 раза
-  и не поддерживает изображения — для ролей материала и колоды не подходит.
-- Ключ DeepSeek живёт в `opencode auth`, в git не попадает. Баланс проверяется
-  `deepseek_balance`: на весь МДК 01.04 (18 занятий) уходит около $0.4.
-- Методист на другой модели — измеренная польза. С flash методист дал 2 major
-  (путь `dotnet publish`, норма вариантов) и не увидел расхождения структуры
-  практики с эталоном; на `hy4-flash-free` он нашёл именно его: шаг очистки
-  ссылался на `src/sysinfo`, а студент создаёт `sysinfo` в корне. Обратная
-  сторона: у `hy4-flash-free` нет права запускать команды и он не читает
-  изображения, поэтому механику (`dotnet test`, рендер, скриншоты) проверяет
-  оркестратор или flash-методист. Две модели дополняют друг друга, а не
-  заменяют.
-
-Менять модель роли — решение преподавателя, а не агента.
-
-Все роли контура 0–5 реализованы: репозиторий, РП, КТП, `plan.yml`,
-материалы (лекция, практика, колода) и сборка УМК. Каждая роль проверяется по
-тому же контракту: скилл + ворота этапа + независимый методист.
+Сейчас работает профиль `deepseek`: материалы и колода на
+`deepseek/deepseek-flash`, методист — на `opencode-go/hy4-flash-free`, чтобы
+проверяющий не повторял слепые пятна исполнителя (замер — в
+`docs/model-portability.md`).
 
 Новый инструмент или агент вводится только после измерения «с ним / без него».
 Проверка остаётся на границе этапа, а не после каждого действия агента;
