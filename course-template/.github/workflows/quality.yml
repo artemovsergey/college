@@ -80,6 +80,12 @@ jobs:
         run: |
           pip install pyyaml
           python scripts/exec_examples.py .
+      # Собранные колоды лежат в dist/ и коммитятся: проверяем, что текст не
+      # вылезает за рамки и за края слайда.
+      - name: Check deck layout
+        run: |
+          pip install python-pptx
+          python scripts/check_deck_layout.py dist
 
   links:
     runs-on: ubuntu-latest
