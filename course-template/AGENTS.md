@@ -70,6 +70,7 @@ course-<slug>/
 | Сборщик колоды | `react-deck-agent` | `deepseek-flash` (прямой API) | `build-react-deck` | `presentations/built/<lesson-id>/` |
 | Сборщик УМК | `umk-agent` | `deepseek-flash` (прямой API) | `assemble-umk` | `dist/umk/*.docx`, `*.pdf` |
 | Методист | `methodist-agent` | `deepseek-flash` (прямой API) | — | отчёт по рубрике, без правки файлов |
+| Слепой студент | `student-agent` | `deepseek-flash` (прямой API) | — | `docs/student-run-<id>.md`: где практика непроходима |
 
 Модели заданы в frontmatter агентов (`.opencode/agents/*.md`) и продублированы
 в `~/.config/opencode/agents/`. Все роли сидят на одной модели —
@@ -110,7 +111,7 @@ course-<slug>/
 | Репозиторий | `course-architect-agent` | структура на месте, `course.yaml` заполнен, секретов нет |
 | РП | `methodist-agent`, рубрика «РП/КТП» | часы сходятся, компетенции покрыты, разделы шаблона на месте, нет `{{ }}` и `TODO` |
 | КТП | `methodist-agent`, рубрика «РП/КТП» | часы семестра сходятся, практика идёт после лекции-опоры, нет раздела без практики |
-| Материал | `methodist-agent`, рубрика «материал» + `scripts/check_materials.py` + `scripts/exec_examples.py` | стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
+| Материал | `methodist-agent`, рубрика «материал» + `scripts/check_materials.py` + `scripts/exec_examples.py` + прогон `student-agent` | стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
 | УМК | `methodist-agent`, рубрика «оформление» | титул, содержание, приложения и источники на месте; сборка без ошибок |
 
 После методиста результат смотрит преподаватель. Без его решения нельзя менять

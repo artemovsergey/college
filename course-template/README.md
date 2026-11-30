@@ -23,7 +23,8 @@
    `write-guided-practice`, `build-react-deck`. Стиль — `docs/writing-style.md`,
    визуалы — `docs/visual-style.md`, тема колоды — `templates/deck/`.
    Каждый материал проходит методиста и ворота `scripts/check_materials.py`;
-   команды лекции сверяются с реальным прогоном через `scripts/exec_examples.py`.
+   команды лекции сверяются с реальным прогоном через `scripts/exec_examples.py`,
+   а практика проходит проверку проходимости ролью `student-agent`.
 8. **Собрать УМК** скиллом `assemble-umk` (агент
    `umk-agent`) в `dist/umk/`.
 
