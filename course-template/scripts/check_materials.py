@@ -601,9 +601,14 @@ def main(argv: list[str]) -> int:
         if kind == 'lecture':
             check_lecture(where, root, source, body, prose, code, report)
             deck = deck_path(root, lesson)
-            if deck:
-                check_deck(lesson_id, root, deck, deck.read_text(encoding='utf-8') if deck.exists() else '',
-                           report, required=True)
+            # Колода — результат отдельной роли (presenter-agent). Пока
+            # презентация не написана, отсутствие файла не ошибка лекции:
+            # иначе лекция не может пройти ворота своего этапа.
+            if deck and not deck.exists():
+                report.warn(where, f'колода ещё не написана: {deck.relative_to(root)}')
+            elif deck:
+                check_deck(lesson_id, root, deck, deck.read_text(encoding='utf-8'), report,
+                           required=True)
         else:
             check_practice(where, root, source, body, prose, code, report)
 

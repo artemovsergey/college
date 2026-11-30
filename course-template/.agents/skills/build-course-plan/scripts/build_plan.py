@@ -87,6 +87,7 @@ def main() -> int:
                 "outcomes": lesson.get("outcomes", stub.get("outcomes", [])),
                 "sources": stub.get("sources", lesson.get("sources", [])),
                 "file": file_name,
+                "presentation": stub.get("presentation", lesson.get("presentation", "")),
                 "slides": stub.get("slides", lesson.get("slides", "")),
                 "planned": stub.get("planned", not bool(body.strip())),
             })
