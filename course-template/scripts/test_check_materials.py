@@ -80,7 +80,7 @@ def practice_text(extra_steps: str = '', variants: str | None = None) -> str:
     parts.append(extra_steps)
     parts.append('## Варианты заданий\n\n| N | Ввод | Ожидаемый вывод |\n|---|------|-----------------|\n')
     if variants is None:
-        for i in range(1, 11):
+        for i in range(1, 16):
             parts.append(f'| {i} | {i},1,2,3,4 | {i + 10} |\n')
     else:
         parts.append(variants)
@@ -108,6 +108,7 @@ class GateTest(unittest.TestCase):
         (self.root / 'course/chapter-01').mkdir(parents=True)
         (self.root / 'presentations/chapter-01').mkdir(parents=True)
         (self.root / 'assets/diagrams/1-l1').mkdir(parents=True)
+        (self.root / 'assets/diagrams/1-l1/stack.svg').write_text('<svg/>', encoding='utf-8')
         (self.root / 'assets/screenshots/1-p1').mkdir(parents=True)
         (self.root / 'course/chapter-01/lecture-01.md').write_text(lecture_text(), encoding='utf-8')
         (self.root / 'course/chapter-01/practice-01.md').write_text(practice_text(), encoding='utf-8')
@@ -212,7 +213,7 @@ class GateTest(unittest.TestCase):
         path.write_text(text.replace('\n![Схема](assets/schema.svg)\n', '\n'), encoding='utf-8')
         code, output = self.run_gate()
         self.assertEqual(1, code)
-        self.assertIn('без картинок', output)
+        self.assertIn('нет ни одной схемы', output)
 
     def test_missing_plan_returns_two(self) -> None:
         (self.root / 'plan.yml').unlink()

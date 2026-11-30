@@ -34,8 +34,12 @@ MAX_PRACTICE = 40 * 1024
 MIN_STEPS = 5
 MAX_STEPS = 12
 MIN_QUESTIONS = 5
-MIN_SLIDES = 12
-MAX_SLIDES = 60
+# Границы колоды — не норма, а сигнал: слишком короткая колода вряд ли
+# раскроет тему, слишком длинная дробит её на части. Число слайдов задаёт
+# содержание, поэтому это предупреждения, а не ошибки.
+SOFT_MIN_SLIDES = 8
+SOFT_MAX_SLIDES = 60
+MIN_VARIANTS = 15
 MAX_DUPLICATE_SHARE = 0.05
 
 FORBIDDEN = {
@@ -408,8 +412,9 @@ def check_variants(where: str, prose, report: Report) -> None:
     if not rows:
         report.warn(where, 'нет таблицы вариантов заданий')
         return
-    if len(rows) < 10:
-        report.error(where, f'вариантов {len(rows)}, нужно не меньше десяти')
+    if len(rows) < MIN_VARIANTS:
+        report.error(where, f'вариантов {len(rows)}, нужно {MIN_VARIANTS}: '
+                            'по одному на бригаду, чтобы работа не повторялась')
     seen: dict[str, set[str]] = defaultdict(set)
     for row in rows:
         if len(row) < 3:
@@ -480,8 +485,10 @@ def check_deck(where: str, root: Path, source: Path, body: str, report: Report, 
 
     chunks = [c.strip() for c in re.split(r'^\s*---\s*$', body, flags=re.MULTILINE) if c.strip()]
     slides = [c for c in chunks if re.match(r'^#{1,2} ', c, re.MULTILINE)]
-    if not MIN_SLIDES <= len(slides) <= MAX_SLIDES:
-        report.error(f'{where}', f'слайдов {len(slides)}, норма {MIN_SLIDES}–{MAX_SLIDES}')
+    if len(slides) < SOFT_MIN_SLIDES:
+        report.warn(f'{where}', f'слайдов {len(slides)}: тема может быть не раскрыта')
+    elif len(slides) > SOFT_MAX_SLIDES:
+        report.warn(f'{where}', f'слайдов {len(slides)}: тезисы дробятся, проверьте склейку')
 
     titles: list[str] = []
     without_notes = 0
@@ -505,8 +512,15 @@ def check_deck(where: str, root: Path, source: Path, body: str, report: Report, 
     if len(repeated) > 3:
         report.error(where, f'повторяющихся заголовков всего {len(repeated)}')
 
-    if slides and with_image < max(3, len(slides) // 4):
-        report.error(where, f'слайдов с визуалом {with_image} из {len(slides)}: колода без картинок')
+    # Квоты «визуал не реже каждого N-го слайда» нет: картинка нужна там, где
+    # объясняет связь. Но если у лекции есть схемы, а в колоду не попала ни
+    # одна, — это потеря содержания, а не стилистическая вольность.
+    lesson_schemes = list(root.glob(f'**/diagrams/{where}/*.svg'))
+    if slides and with_image == 0:
+        if lesson_schemes:
+            report.error(where, 'в колоде нет ни одной схемы, хотя у лекции они есть')
+        else:
+            report.warn(where, 'в колоде нет визуалов: проверьте, где нужна схема')
 
     bullets = Counter()
     for chunk in slides:
