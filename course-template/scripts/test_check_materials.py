@@ -215,6 +215,20 @@ class GateTest(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn('нет ни одной схемы', output)
 
+    def test_bureaucratic_prose_warns(self) -> None:
+        path = self.root / 'course/chapter-01/practice-01.md'
+        text = path.read_text(encoding='utf-8')
+        extra = (
+            'Данный подход является необходимым, в целях обеспечения качества '
+            'осуществляется проверка, в рамках которой производится анализ '
+            'полученных результатов деятельности модуля и его поведения.\n\n'
+        )
+        path.write_text(text.replace('## Критерии оценки', extra + '## Критерии оценки'),
+                        encoding='utf-8')
+        code, output = self.run_gate()
+        self.assertEqual(0, code)
+        self.assertIn('канцелярит', output)
+
     def test_missing_plan_returns_two(self) -> None:
         (self.root / 'plan.yml').unlink()
         code, _ = self.run_gate()

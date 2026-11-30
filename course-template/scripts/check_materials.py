@@ -29,6 +29,10 @@ except ImportError:  # pragma: no cover
 
 MIN_LECTURE = 6 * 1024
 MAX_LECTURE = 45 * 1024
+# Ориентир по docs/writing-style.md — 12–25 КБ на пару. Выше 28 КБ текст
+# обычно разбухает за счёт лишних разборов, а не содержания: это сигнал,
+# а не блокировка.
+SOFT_MAX_LECTURE = 28 * 1024
 MIN_PRACTICE = 4 * 1024
 MAX_PRACTICE = 40 * 1024
 MIN_STEPS = 5
@@ -251,6 +255,53 @@ def check_assets(where: str, root: Path, source: Path, prose: list[tuple[int, st
     return found
 
 
+BUREAUCRATIC = [
+    'является', 'являются', 'осуществляется', 'осуществляет', 'производится',
+    'необходимо отметить', 'следует отметить', 'в целях', 'в рамках',
+    'данный', 'данная', 'данные', 'вышеуказанный', 'нижеследующий',
+]
+SENTENCE_SPLIT = re.compile(r'(?<=[.!?])\s+')
+LONG_SENTENCE = 32
+
+
+def check_prose_style(where: str, prose: list[tuple[int, str]], report: Report) -> None:
+    """Длина предложений и канцелярит: сигналы для правки, не блокеры."""
+
+    text_parts: list[tuple[int, str]] = []
+    for number, line in prose:
+        stripped = line.strip()
+        if not stripped or stripped.startswith(('#', '|', '-', '*', '>', '!', '`')):
+            continue
+        if re.match(r'^\d+[\.)]\s', stripped):
+            continue
+        text_parts.append((number, stripped))
+
+    sentences: list[tuple[int, int]] = []
+    for number, line in text_parts:
+        for sentence in SENTENCE_SPLIT.split(line):
+            words = len(re.findall(r'[А-Яа-яЁёA-Za-z]+', sentence))
+            if words:
+                sentences.append((words, number))
+    if len(sentences) >= 20:
+        lengths = sorted(length for length, _ in sentences)
+        p90 = lengths[int(len(lengths) * 0.9) - 1]
+        if p90 > LONG_SENTENCE:
+            long_lines = [number for length, number in sentences if length > LONG_SENTENCE]
+            report.warn(f'{where}:{long_lines[0]}',
+                        f'длинные предложения: 90-й процентиль {p90} слов '
+                        f'(больше {len(long_lines)} штук длиннее {LONG_SENTENCE})')
+
+    found: dict[str, int] = {}
+    for number, line in text_parts:
+        lowered = line.lower()
+        for word in BUREAUCRATIC:
+            if re.search(rf'\b{re.escape(word)}\b', lowered):
+                found.setdefault(word, number)
+    if len(found) > 3:
+        sample = ', '.join(f'«{word}» (стр. {line})' for word, line in list(found.items())[:4])
+        report.warn(where, f'канцелярит: {len(found)} конструкций — {sample}')
+
+
 def check_visual_mentions(where: str, prose: list[tuple[int, str]], report: Report) -> None:
     """Раздел ссылается на схему, но ни одного изображения в нём нет."""
     current = None
@@ -292,6 +343,9 @@ def check_lecture(where: str, root: Path, source: Path, body: str, prose, code, 
         report.error(where, f'лекция короче {MIN_LECTURE // 1024} КБ ({size // 1024} КБ): мало содержания')
     if size > MAX_LECTURE:
         report.error(where, f'лекция длиннее {MAX_LECTURE // 1024} КБ ({size // 1024} КБ): сокращайте разделы')
+    elif size > SOFT_MAX_LECTURE:
+        report.warn(where, f'объём {size // 1024} КБ выше ориентира '
+                           f'{SOFT_MAX_LECTURE // 1024} КБ: проверьте, нет ли лишних разборов')
 
     headings = [(n, l) for n, l in prose if l.startswith('#')]
     h1 = [h for _, h in headings if h.startswith('# ')]
@@ -602,6 +656,7 @@ def main(argv: list[str]) -> int:
 
         check_tokens(where, lines, report)
         check_typos(where, prose, report)
+        check_prose_style(where, prose, report)
         check_repetition(where, prose, report)
         check_assets(where, root, source, prose, report)
         check_visual_mentions(where, prose, report)
