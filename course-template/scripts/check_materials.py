@@ -559,6 +559,7 @@ def main(argv: list[str]) -> int:
         if count > 1:
             report.error('plan.yml', f'дублирующийся id занятия: {lesson_id}')
 
+    stubs = 0
     for lesson in lessons:
         lesson_id = str(lesson.get('id'))
         rel = lesson.get('file')
@@ -573,6 +574,15 @@ def main(argv: list[str]) -> int:
         text = source.read_text(encoding='utf-8')
         meta, body, offset = split_frontmatter(text)
         where = f'{rel}'
+
+        # Заготовка: содержание ещё не написано. Проверять её по чек-листу
+        # материала бессмысленно — иначе каждый новый курс стартует с
+        # десятков «ошибок» на файлах, которых ещё нет.
+        if (not body.strip() and meta.get('planned') is not False
+                and lesson.get('planned') is not False):
+            stubs += 1
+            continue
+
         lines = body_lines(body, offset)
         prose, code = split_code(lines)
 
@@ -597,6 +607,8 @@ def main(argv: list[str]) -> int:
         else:
             check_practice(where, root, source, body, prose, code, report)
 
+    if stubs:
+        print(f'Заготовок без содержания: {stubs} (проверены только по frontmatter)')
     return report.render()
 
 
