@@ -8,8 +8,7 @@
 
 ## Учебные предметы
 
-- https://github.com/artemovsergey/mdk0104_IB
-- https://github.com/artemovsergey/mdk0104_IP
+- https://github.com/artemovsergey/mdk0104-ib243
 - https://github.com/artemovsergey/mdk0103_IB
 - https://github.com/artemovsergey/mdk0103_IP
 - https://github.com/artemovsergey/mdk0901
