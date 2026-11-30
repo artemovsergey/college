@@ -47,7 +47,8 @@ node print-pdf.mjs       # -> course.pdf
 ```
 
 Результат переносится в `presentations/built/<lesson-id>/`: `index.html`,
-`assets/`, `course.pdf`. `node_modules/` и `dist/` не коммитятся.
+`assets/`, `course.pdf`. `node_modules/` не коммитится; готовую сборку из
+`dist/` коммитим.
 
 ## Правила
 
