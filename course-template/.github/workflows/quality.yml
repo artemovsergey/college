@@ -14,6 +14,17 @@ jobs:
           python-version: "3.12"
       - name: Install Python deps
         run: pip install pyyaml python-pptx python-docx
+      # Ворота проверяются тестами: ворота, которые никто не проверяет,
+      # перестают ловить то, ради чего написаны.
+      - name: Gate tests
+        run: |
+          python scripts/test_pipeline_state.py
+          python scripts/test_docs_drift.py
+          python scripts/test_check_materials.py
+      # Один стандарт — одно место: копия рубрики в агенте или разошедшийся
+      # конфиг ловятся здесь, а не на четвёртой неделе работы.
+      - name: Rules stay single-sourced
+        run: python scripts/check_docs_drift.py
       - name: Check plan and course structure
         run: |
           if python - <<'PY'
@@ -28,9 +39,18 @@ jobs:
           then
             python scripts/pipeline.py check
             python scripts/pipeline.py status
+            # Мягкий режим: список непроверенных материалов виден, но сборка не
+            # падает, пока преподаватель не перепроверил их методистом.
+            # Строгий аудит (`pipeline.py audit`) — ворота перед публикацией.
+            python scripts/pipeline.py audit --no-strict
+            python scripts/check_materials.py .
           else
             echo "plan.yml пуст — проверка курса пропущена"
           fi
+      - name: Eval cases are valid
+        run: python scripts/eval.py list
+      - name: Cost ledger
+        run: python scripts/cost.py report
 
   practice-tests:
     runs-on: ubuntu-latest
@@ -80,12 +100,66 @@ jobs:
         run: |
           pip install pyyaml
           python scripts/exec_examples.py .
-      # Собранные колоды лежат в dist/ и коммитятся: проверяем, что текст не
+      # Собранные презентации лежат в dist/ и коммитятся: проверяем, что текст не
       # вылезает за рамки и за края слайда.
-      - name: Check deck layout
+      - name: Check presentation layout
         run: |
           pip install python-pptx
-          python scripts/check_deck_layout.py dist
+          python scripts/check_presentation_layout.py dist
+
+  # Визуальная проверка HTML-колоды в браузере: другой шрифт, другой перенос.
+  # Мягкий старт: пока не установлен Chromium, шаг пропускается и не красит
+  # сборку. Когда проверка станет обязательной — убрать continue-on-error.
+  presentation-visual:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Visual check of built presentations
+        run: |
+          if [ -d presentations/built ]; then
+            for dir in presentations/built/*/; do
+              python scripts/check_presentation_visual.py "$dir"
+            done
+          else
+            echo "Собранных HTML-презентаций нет — проверка пропущена"
+          fi
+
+  # Входной контроль: перед этапом 1 проверяем, что документы на месте и
+  # читаются, а если РП и КТП уже есть — что КТП не разошёлся с РП.
+  # На шаблоне (repo_slug mdk0000) проверка пропускается: там документов ещё нет.
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: pip install pyyaml
+      - name: Input check before stage 1
+        run: |
+          if grep -q 'mdk0000' course.yaml; then
+            echo "Шаблон без курса — входной контроль пропущен"
+          else
+            python scripts/preflight.py
+          fi
+      - name: KTP matches RP
+        run: python scripts/check_ktp.py
+      - name: Repository gates of stage 0
+        run: |
+          if grep -q 'mdk0000' course.yaml; then
+            echo "Шаблон — ворота этапа 0 пропущены"
+          else
+            python scripts/check_repo.py
+          fi
 
   links:
     runs-on: ubuntu-latest
@@ -97,3 +171,34 @@ jobs:
           lycheeVersion: v0.24.2
           args: --config lychee.toml --no-progress './**/*.md'
           fail: true
+
+  # Публикация: УМК и сайт собираются из готовых материалов. PDF печатается
+  # локально из HTML через Chrome, в CI его нет — проверяется сборка DOCX и
+  # страниц сайта.
+  publication:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: |
+          sudo apt-get update && sudo apt-get install -y pandoc
+          pip install pyyaml
+      - name: Assemble UMK
+        run: |
+          if [ -s plan.yml ] && grep -q "^sections:" plan.yml; then
+            python scripts/build_umk.py
+          else
+            echo "plan.yml пуст — УМК не собирается"
+          fi
+      - name: Build site
+        run: |
+          if [ -s plan.yml ] && grep -q "^sections:" plan.yml; then
+            python scripts/build_site.py --no-pdf
+          else
+            echo "plan.yml пуст — сайт не собирается"
+          fi
+      - name: Check links
+        run: python scripts/check_links.py

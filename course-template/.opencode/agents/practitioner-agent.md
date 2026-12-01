@@ -58,7 +58,7 @@ permissions:
 7. Поставь в frontmatter `planned: false`, пересобери `plan.yml`:
    `python3 .agents/skills/build-course-plan/scripts/build_plan.py .`
    и проверь `--check`.
-8. Передай файл методисту: субагент `methodist-agent`, рубрика «материал».
+8. Передай файл методисту: субагент `methodist-agent`, рубрика `_shared/rubrics/material-practice.md`.
    Исправь blocker и major, при необходимости передай повторно.
 9. Верни отчёт: файл, варианты, эталон, команда тестов, результаты,
    источники, замечания методиста, открытые вопросы.

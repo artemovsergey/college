@@ -1,0 +1,17 @@
+id: presentation-io
+kind: presentation
+lesson: 1-l3
+rubric: material-presentation@1
+title: Презентация к лекции «Файловый ввод-вывод»
+brief: |
+  Собери презентацию к готовой лекции «Файловый ввод-вывод и файловые системы»
+  (course/chapter-01/lecture-03.md, если она есть; иначе — к лекции из кейса
+  lecture-io). Один слайд — один тезис, без новых фактов, код только из лекции,
+  заметки докладчика на каждом слайде, покрыты все содержательные разделы.
+  Визуальный стандарт — docs/visual-style.md.
+inputs:
+  - course/chapter-01/lecture-03.md
+  - docs/visual-style.md
+  - docs/writing-style.md
+gates:
+  - python3 scripts/check_materials.py .
