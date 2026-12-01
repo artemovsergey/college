@@ -278,7 +278,7 @@ def add_content_slide(prs, data: dict, base_dir: Path, cache: Path,
         slide.notes_slide.notes_text_frame.text = data["notes"]
 
 
-def render_deck(md_path: Path, out_dir: Path, root: Path) -> Path:
+def build_pptx(md_path: Path, out_dir: Path, root: Path) -> Path:
     text = md_path.read_text(encoding="utf-8")
     slides = split_slides(text)
     data_list = [parse_slide(s) for s in slides]
@@ -286,7 +286,7 @@ def render_deck(md_path: Path, out_dir: Path, root: Path) -> Path:
     prs.slide_width = SLIDE_W
     prs.slide_height = SLIDE_H
     total = len(data_list)
-    cache = Path(tempfile.mkdtemp(prefix="deck-img-"))
+    cache = Path(tempfile.mkdtemp(prefix="presentation-img-"))
     add_title_slide(prs, data_list[0])
     for i, d in enumerate(data_list[1:], start=2):
         add_content_slide(prs, d, md_path.parent, cache, root, i, total)
@@ -310,7 +310,7 @@ def to_pdf(pptx: Path, out_dir: Path) -> Path | None:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--input", required=True, help="Markdown-колода или каталог")
+    ap.add_argument("--input", required=True, help="Markdown-презентация или каталог")
     ap.add_argument("--out", default="dist/presentations", help="Каталог вывода")
     args = ap.parse_args()
     inp = Path(args.input)
@@ -321,7 +321,7 @@ def main():
         print("ERROR: не найдены файлы презентации", file=sys.stderr)
         sys.exit(1)
     for md in files:
-        pptx = render_deck(md, out, root)
+        pptx = build_pptx(md, out, root)
         print(f"PPTX: {pptx}")
         pdf = to_pdf(pptx, out)
         if pdf:

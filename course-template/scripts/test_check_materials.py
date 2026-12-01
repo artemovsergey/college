@@ -88,8 +88,8 @@ def practice_text(extra_steps: str = '', variants: str | None = None) -> str:
     return ''.join(parts)
 
 
-def deck_text(extra: str = '') -> str:
-    parts = ['# Колода к лекции 1\n\n- Тема: контракт модуля.\n\n<!-- notes: Открыть тему. -->\n\n']
+def presentation_text(extra: str = '') -> str:
+    parts = ['# Презентация к лекции 1\n\n- Тема: контракт модуля.\n\n<!-- notes: Открыть тему. -->\n\n']
     for i in range(1, 13):
         image = '\n![Схема](assets/schema.svg)\n' if i % 3 == 0 else ''
         parts.append(
@@ -112,7 +112,7 @@ class GateTest(unittest.TestCase):
         (self.root / 'assets/screenshots/1-p1').mkdir(parents=True)
         (self.root / 'course/chapter-01/lecture-01.md').write_text(lecture_text(), encoding='utf-8')
         (self.root / 'course/chapter-01/practice-01.md').write_text(practice_text(), encoding='utf-8')
-        (self.root / 'presentations/chapter-01/presentation-01.md').write_text(deck_text(), encoding='utf-8')
+        (self.root / 'presentations/chapter-01/presentation-01.md').write_text(presentation_text(), encoding='utf-8')
         (self.root / 'plan.yml').write_text(
             'hours:\n  total: 4\nsections:\n'
             '  - number: 1\n    lessons:\n'
@@ -189,7 +189,7 @@ class GateTest(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn('нет блока', output)
 
-    def test_deck_without_notes_fails(self) -> None:
+    def test_presentation_without_notes_fails(self) -> None:
         path = self.root / 'presentations/chapter-01/presentation-01.md'
         text = path.read_text(encoding='utf-8')
         path.write_text(text.replace('<!-- notes: Разобрать тезис, задать вопрос группе. -->', '', 1),
@@ -198,7 +198,7 @@ class GateTest(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn('без заметок', output)
 
-    def test_deck_repeated_titles_fail(self) -> None:
+    def test_presentation_repeated_titles_fail(self) -> None:
         path = self.root / 'presentations/chapter-01/presentation-01.md'
         text = path.read_text(encoding='utf-8')
         text = text.replace('## Тезис номер 5 утверждает правило работы', '## Тезис номер 1 утверждает правило работы')
@@ -207,7 +207,7 @@ class GateTest(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn('повторяется', output)
 
-    def test_deck_without_visuals_fails(self) -> None:
+    def test_presentation_without_visuals_fails(self) -> None:
         path = self.root / 'presentations/chapter-01/presentation-01.md'
         text = path.read_text(encoding='utf-8')
         path.write_text(text.replace('\n![Схема](assets/schema.svg)\n', '\n'), encoding='utf-8')

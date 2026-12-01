@@ -12,11 +12,16 @@ course:
   repo_slug: "mdk0000"
   stack: []
 
+# Часы: total = theory + practice + selfstudy + course_design + consultation + exam.
+# На этапе 1 известны минимум теория и практика; остальное — по учебному плану.
 hours:
   total: 0
   theory: 0
   practice: 0
   selfstudy: 0
+  course_design: 0
+  consultation: 0
+  exam: 0
 
 build:
   docx: true

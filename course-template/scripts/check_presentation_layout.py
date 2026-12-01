@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Проверка собранной колоды: переполнение, вылет за границы, мелкий кегль.
+"""Проверка собранной презентации: переполнение, вылет за границы, мелкий кегль.
 
 Зачем. Глазами PDF смотрят не всегда, а автоматическая сборка может поставить
 текст так, что он наезжает на заголовок или уезжает за край слайда. Скрипт
@@ -18,8 +18,8 @@
 
 Запуск:
 
-    python3 scripts/check_deck_layout.py dist/presentations
-    python3 scripts/check_deck_layout.py presentations/built
+    python3 scripts/check_presentation_layout.py dist/presentations
+    python3 scripts/check_presentation_layout.py presentations/built
 """
 
 from __future__ import annotations
@@ -68,13 +68,13 @@ def text_demand(shape) -> tuple[float, float, float]:
 
 
 def check_file(path: Path) -> tuple[int, int]:
-    deck = Presentation(str(path))
-    width_pt = to_pt(deck.slide_width)
-    height_pt = to_pt(deck.slide_height)
+    presentation = Presentation(str(path))
+    width_pt = to_pt(presentation.slide_width)
+    height_pt = to_pt(presentation.slide_height)
     errors = 0
     warnings = 0
 
-    for index, slide in enumerate(deck.slides, 1):
+    for index, slide in enumerate(presentation.slides, 1):
         for shape in slide.shapes:
             left, top = to_pt(shape.left), to_pt(shape.top)
             right, bottom = left + to_pt(shape.width), top + to_pt(shape.height)
@@ -130,7 +130,7 @@ def main(argv: list[str]) -> int:
         errors += file_errors
         warnings += file_warnings
         print(f'{path}: ошибок {file_errors}, предупреждений {file_warnings}')
-    print(f'Вёрстка колоды: файлов {len(files)}, ошибок {errors}, '
+    print(f'Вёрстка презентации: файлов {len(files)}, ошибок {errors}, '
           f'предупреждений {warnings}')
     return 1 if errors else 0
 

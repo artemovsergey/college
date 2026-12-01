@@ -1,13 +1,13 @@
-# Тема и компоненты колоды
+# Тема и компоненты презентации
 
-Готовая тема колоды курса: Vite + React + reveal.js, светлый фон, палитра и
-типографика из `docs/visual-style.md`. Нужна, чтобы колода не собиралась из
+Готовая тема презентации курса: Vite + React + reveal.js, светлый фон, палитра и
+типографика из `docs/visual-style.md`. Нужна, чтобы презентация не собиралась из
 дефолтной темы reveal и четырёх строк CSS.
 
 ## Что внутри
 
 ```text
-templates/deck/
+templates/presentation/
 ├─ package.json        зависимости и команды
 ├─ vite.config.js      относительные пути в сборке (base: './')
 ├─ index.html          точка входа
@@ -16,7 +16,7 @@ templates/deck/
    ├─ main.jsx         монтирование
    ├─ theme.css        палитра, типографика, сетка слайдов
    ├─ components.jsx   компоненты слайдов
-   └─ App.jsx          пример колоды по одному слайду каждого типа
+   └─ App.jsx          пример презентации по одному слайду каждого типа
 ```
 
 ## Компоненты
@@ -35,10 +35,10 @@ templates/deck/
 | `RecapSlide` | что унести с занятия |
 | `Notes` | заметки докладчика (в PDF не попадают) |
 
-## Как собрать колоду
+## Как собрать презентацию
 
 ```bash
-cp -r templates/deck presentations/<lesson-id>
+cp -r templates/presentation presentations/<lesson-id>
 cd presentations/<lesson-id>
 npm install
 # правим src/App.jsx: слайды из тезисов лекции

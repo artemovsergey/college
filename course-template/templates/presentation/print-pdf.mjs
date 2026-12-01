@@ -1,5 +1,5 @@
-// Печать колоды в PDF: reveal.js + headless Chrome.
-// Запуск из каталога колоды после `npm run build`:  node print-pdf.mjs
+// Печать презентации в PDF: reveal.js + headless Chrome.
+// Запуск из каталога презентации после `npm run build`:  node print-pdf.mjs
 import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';

@@ -20,13 +20,17 @@
 6. **Собрать план.** Скилл `build-course-plan` (агент `course-planner-agent`)
    делает `plan.yml` из КТП и frontmatter. Руками `plan.yml` не правится.
 7. **Писать материалы** по скиллам `write-deep-lecture`,
-   `write-guided-practice`, `build-react-deck`. Стиль — `docs/writing-style.md`,
-   визуалы — `docs/visual-style.md`, тема колоды — `templates/deck/`.
+   `write-guided-practice`, `build-presentation-html`. Стиль — `docs/writing-style.md`,
+   визуалы — `docs/visual-style.md`, тема презентации — `templates/presentation/`.
    Каждый материал проходит методиста и ворота `scripts/check_materials.py`;
    команды лекции сверяются с реальным прогоном через `scripts/exec_examples.py`,
    а практика проходит проверку проходимости ролью `student-agent`.
-8. **Собрать УМК** скиллом `assemble-umk` (агент
-   `umk-agent`) в `dist/umk/`.
+8. **Собрать УМК** — `python3 scripts/build_umk.py`: `dist/umk/umk.md` и
+   `umk.docx` по Положению об УМК. Агент `umk-agent` и скилл `assemble-umk`
+   ведут этот этап.
+9. **Опубликовать** — `python3 scripts/build_site.py`: сайт курса в `dist/site/`
+   и PDF (`dist/umk/umk.pdf`, `dist/pdf/*.pdf`) из того же HTML. Ссылки
+   проверяет `python3 scripts/check_links.py`.
 
 Скиллы лежат в `.agents/skills/`; шаги 7–8 выполняются по контракту из
 `AGENTS.md` и `docs/architecture.md`.
@@ -38,7 +42,7 @@
 модели между собой — `docs/model-portability.md`.
 
 Глобальные скиллы OpenCode — симлинки на `.agents/skills/`; на новой машине их
-пересоздают из каталога шаблона командой `mkdir -p ~/.config/opencode/skills && for name in assemble-umk build-course-plan build-presentation build-react-deck create-ktp create-practice create-rp init-course-repository make-visuals write-lecture write-deep-lecture write-guided-practice _shared; do rm -rf ~/.config/opencode/skills/$name; ln -s "$PWD/.agents/skills/$name" ~/.config/opencode/skills/$name; done` (существующие записи с этими именами заменяются).
+пересоздают из каталога шаблона командой `mkdir -p ~/.config/opencode/skills && for name in assemble-umk build-course-plan build-presentation build-presentation-html create-ktp create-practice create-rp init-course-repository make-visuals write-lecture write-deep-lecture write-guided-practice _shared; do rm -rf ~/.config/opencode/skills/$name; ln -s "$PWD/.agents/skills/$name" ~/.config/opencode/skills/$name; done` (существующие записи с этими именами заменяются).
 
 ## Структура
 
@@ -54,14 +58,17 @@
 | `syllabus/competency-matrix.md` | матрица компетенций и занятий |
 | `course/chapter-NN/` | лекции, практики, СР, презентации, тесты, `assets/` |
 | `projects/` | сквозные проекты и эталонные решения |
-| `templates/` | Word-шаблоны РП, КТП и титульного листа, `templates/deck/` — тема колоды |
+| `templates/` | Word-шаблоны РП, КТП и титульного листа, `templates/presentation/` — тема презентации |
 | `docs/writing-style.md` | стиль материалов: как объяснять, что запрещено |
 | `docs/visual-style.md` | палитра, типографика, схемы, скриншоты |
-| `scripts/check_materials.py` | ворота качества: повторы, обрезка, шаги, колода |
+| `scripts/check_materials.py` | ворота качества: повторы, обрезка, шаги, презентация |
 | `.agents/skills/` | скиллы, переносимые между оболочками |
 | `.opencode/agents/` | агенты OpenCode |
 | `docs/` | архитектура, отчёты, служебные документы |
-| `dist/` | собранные артефакты; коммитятся, чтобы их можно было открыть с GitHub |
+| `dist/` | собранные артефакты: `umk/`, `site/`, `pdf/`, `presentations/`; коммитятся, чтобы их можно было открыть с GitHub |
+| `scripts/build_umk.py` | сборка УМК: `dist/umk/umk.md`, `umk.docx` |
+| `scripts/build_site.py` | сайт курса `dist/site/` и PDF из HTML |
+| `scripts/check_links.py` | проверка локальных и внешних ссылок |
 | `scripts/shot.mjs` | скриншоты фактического прогона |
 | `tools/generate_lecture_pptx.py` | генератор PPTX из лекций |
 
@@ -74,13 +81,24 @@
 - LibreOffice — конвертация и проверка DOCX.
 - Python 3.12 с `python-docx`, `python-pptx`, `docxtpl`.
 - Node.js с Playwright — скриншоты.
-- Опционально: Mermaid CLI, Slidev, Typst — для схем, колод и PDF.
+- Chrome или Chromium — печать PDF из HTML (`build_site.py`).
+- Опционально: Mermaid CLI, Slidev, Typst — для схем, презентаций и PDF.
 
 ## Команды
 
 ```bash
+python3 scripts/check_repo.py                   # ворота этапа 0: репозиторий и нормативка
+python3 scripts/preflight.py --write            # входной контроль перед РП → docs/preflight.md
+python3 scripts/check_ktp.py                    # КТП соответствует РП: часы, компетенции, порядок
+python3 scripts/pipeline.py check               # план, часы, файлы занятий
+python3 scripts/pipeline.py status              # planned / draft / reviewed / ready
 python3 scripts/check_materials.py .            # ворота качества материалов
+python3 scripts/check_presentation_layout.py dist   # вёрстка колоды в PPTX
+python3 scripts/exec_examples.py .              # команды лекции сверены с прогоном
 python3 scripts/test_check_materials.py         # тесты самих ворот
+python3 scripts/build_umk.py                    # dist/umk/umk.md + umk.docx
+python3 scripts/build_site.py                   # dist/site/ + PDF из HTML
+python3 scripts/check_links.py --online         # ссылки: локальные и внешние
 node scripts/shot.mjs --command "dotnet --version"
 dotnet test projects/01-intro/tests
 ```

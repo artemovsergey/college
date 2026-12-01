@@ -1,0 +1,13 @@
+name: quality
+saved: '2026-12-01'
+note: 'профиль качества: производящие роли на сильных моделях Go'
+roles:
+  course-architect-agent: opencode-go/gemini-4-argon
+  course-planner-agent: deepseek/deepseek-flash
+  lecturer-agent: opencode-go/gemini-4-argon
+  methodist-agent: opencode-go/kimi-k3.1-pro
+  practitioner-agent: opencode-go/qwen4-max
+  presentation-html-agent: opencode-go/qwen4-max
+  presenter-agent: opencode-go/gemini-4-argon
+  student-agent: deepseek/deepseek-flash
+  umk-agent: deepseek/deepseek-flash

@@ -1,0 +1,14 @@
+name: now
+saved: '2026-12-01'
+note: '01.12.2026: бесплатные модели ушли из каталога подписки — всё на deepseek-flash.
+  Методист на модели автора: его отчёт читается как второе чтение, не экспертиза.'
+roles:
+  course-architect-agent: deepseek/deepseek-flash
+  course-planner-agent: deepseek/deepseek-flash
+  lecturer-agent: deepseek/deepseek-flash
+  methodist-agent: deepseek/deepseek-flash
+  practitioner-agent: deepseek/deepseek-flash
+  presentation-html-agent: deepseek/deepseek-flash
+  presenter-agent: deepseek/deepseek-flash
+  student-agent: deepseek/deepseek-flash
+  umk-agent: deepseek/deepseek-flash

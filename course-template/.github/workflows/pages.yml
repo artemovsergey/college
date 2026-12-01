@@ -1,0 +1,59 @@
+name: pages
+
+# Публикация сайта курса на GitHub Pages: собирается тот же `dist/site`, что и
+# локально, поэтому страница в интернете и PDF — из одного источника.
+#
+# Чтобы работало, в настройках репозитория: Settings → Pages → Source:
+# «GitHub Actions». Пока источник не переключён, job deploy будет красным — это
+# не поломка сборки, а невключённая публикация.
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: |
+          sudo apt-get update && sudo apt-get install -y pandoc
+          pip install pyyaml
+      - name: Build site
+        run: |
+          if [ -s plan.yml ] && grep -q "^sections:" plan.yml; then
+            python scripts/build_site.py --no-pdf
+          else
+            echo "plan.yml пуст — публиковать нечего"
+            mkdir -p dist/site
+            printf '<!doctype html><meta charset="utf-8"><title>Курс ещё не собран</title><p>Материалов пока нет.' > dist/site/index.html
+          fi
+      - name: Check links
+        run: python scripts/check_links.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

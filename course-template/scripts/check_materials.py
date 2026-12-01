@@ -2,7 +2,7 @@
 """Ворота качества учебных материалов.
 
 Проверяет не объём, а содержание: повторы, обрезку текста, шаблонные фразы,
-склейки и опечатки, шаги практики, противоречия в вариантах, слайды колоды.
+склейки и опечатки, шаги практики, противоречия в вариантах, слайды презентации.
 
 Запуск из корня репозитория предмета:
     python3 scripts/check_materials.py           # проверка текущего каталога
@@ -36,7 +36,7 @@ SANITY_LIMIT = 200 * 1024
 MIN_STEPS = 5
 MAX_STEPS = 12
 MIN_QUESTIONS = 5
-# Границы колоды — не норма, а сигнал: слишком короткая колода вряд ли
+# Границы презентации — не норма, а сигнал: слишком короткая презентация вряд ли
 # раскроет тему, слишком длинная дробит её на части. Число слайдов задаёт
 # содержание, поэтому это предупреждения, а не ошибки.
 SOFT_MIN_SLIDES = 8
@@ -513,10 +513,10 @@ def table_rows_after(prose, heading: str) -> list[list[str]]:
     return rows[1:] if rows else rows
 
 
-# --- колода ---------------------------------------------------------------
+# --- презентация ---------------------------------------------------------------
 
 
-def deck_path(root: Path, lesson: dict) -> Path | None:
+def presentation_path(root: Path, lesson: dict) -> Path | None:
     explicit = lesson.get('presentation')
     if explicit:
         return root / explicit
@@ -528,10 +528,10 @@ def deck_path(root: Path, lesson: dict) -> Path | None:
     return root / 'presentations' / source_path.parent.name / name
 
 
-def check_deck(where: str, root: Path, source: Path, body: str, report: Report, required: bool) -> None:
+def check_presentation(where: str, root: Path, source: Path, body: str, report: Report, required: bool) -> None:
     if not source.exists():
         if required:
-            report.error(where, f'нет файла колоды {source.relative_to(root) if source.is_relative_to(root) else source}')
+            report.error(where, f'нет файла презентации {source.relative_to(root) if source.is_relative_to(root) else source}')
         return
 
     chunks = [c.strip() for c in re.split(r'^\s*---\s*$', body, flags=re.MULTILINE) if c.strip()]
@@ -564,14 +564,14 @@ def check_deck(where: str, root: Path, source: Path, body: str, report: Report, 
         report.error(where, f'повторяющихся заголовков всего {len(repeated)}')
 
     # Квоты «визуал не реже каждого N-го слайда» нет: картинка нужна там, где
-    # объясняет связь. Но если у лекции есть схемы, а в колоду не попала ни
+    # объясняет связь. Но если у лекции есть схемы, а в презентацию не попала ни
     # одна, — это потеря содержания, а не стилистическая вольность.
     lesson_schemes = list(root.glob(f'**/diagrams/{where}/*.svg'))
     if slides and with_image == 0:
         if lesson_schemes:
-            report.error(where, 'в колоде нет ни одной схемы, хотя у лекции они есть')
+            report.error(where, 'в презентации нет ни одной схемы, хотя у лекции они есть')
         else:
-            report.warn(where, 'в колоде нет визуалов: проверьте, где нужна схема')
+            report.warn(where, 'в презентации нет визуалов: проверьте, где нужна схема')
 
     bullets = Counter()
     for chunk in slides:
@@ -587,10 +587,10 @@ def check_deck(where: str, root: Path, source: Path, body: str, report: Report, 
     lesson_dir = built / where
     if lesson_dir.exists():
         if not (lesson_dir / 'index.html').exists():
-            report.error(where, 'в собранной колоде нет index.html')
+            report.error(where, 'в собранной презентации нет index.html')
         pdfs = list(lesson_dir.glob('*.pdf'))
         if not pdfs:
-            report.error(where, 'нет PDF колоды: печать не выполнялась')
+            report.error(where, 'нет PDF презентации: печать не выполнялась')
         else:
             for pdf in pdfs:
                 if pdf.read_bytes()[:5] != b'%PDF-' or pdf.stat().st_size < 10 * 1024:
@@ -608,6 +608,9 @@ def main(argv: list[str]) -> int:
         return 2
 
     plan = yaml.safe_load(plan_path.read_text(encoding='utf-8')) or {}
+    if not plan.get('sections'):
+        print('SKIP: plan.yml без разделов — этап 3 не начат, материалов ещё нет')
+        return 0
     report = Report()
     lessons = [lesson for section in plan.get('sections', []) for lesson in section.get('lessons', [])]
     if not lessons:
@@ -666,14 +669,14 @@ def main(argv: list[str]) -> int:
         kind = str(lesson.get('kind') or meta.get('kind') or '')
         if kind == 'lecture':
             check_lecture(where, root, source, body, prose, code, report)
-            deck = deck_path(root, lesson)
-            # Колода — результат отдельной роли (presenter-agent). Пока
+            presentation = presentation_path(root, lesson)
+            # Презентация — результат отдельной роли (presenter-agent). Пока
             # презентация не написана, отсутствие файла не ошибка лекции:
             # иначе лекция не может пройти ворота своего этапа.
-            if deck and not deck.exists():
-                report.warn(where, f'колода ещё не написана: {deck.relative_to(root)}')
-            elif deck:
-                check_deck(lesson_id, root, deck, deck.read_text(encoding='utf-8'), report,
+            if presentation and not presentation.exists():
+                report.warn(where, f'презентация ещё не написана: {presentation.relative_to(root)}')
+            elif presentation:
+                check_presentation(lesson_id, root, presentation, presentation.read_text(encoding='utf-8'), report,
                            required=True)
         else:
             check_practice(where, root, source, body, prose, code, report)

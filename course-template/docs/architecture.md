@@ -37,12 +37,13 @@
 2. create-ktp              → syllabus/ktp.md, ktp.yml, ktp.docx
 3. build-course-plan       → plan.yml, заготовки занятий
 4. материалы               → lecture-NN.md, practice-NN.md, presentation-NN.md
-5. assemble-umk    → dist/umk/*.docx, *.pdf
+5. assemble-umk            → dist/umk/umk.md, umk.docx
+6. публикация              → dist/site/, dist/pdf/*.pdf, dist/umk/umk.pdf
 ```
 
-Этапы 0–2 — начальный контур. Этапы 3–5 подключаются после того, как РП и КТП
-приняты. Сайт, LMS, тесты и анимации — следующие цели, не входят в первый
-контур.
+Этапы 0–2 — начальный контур. Этапы 3–6 подключаются после того, как РП и КТП
+приняты. Сайт собирается на этапе 6 из тех же Markdown (`scripts/build_site.py`),
+PDF печатается из того же HTML. LMS, тесты и анимации — следующие цели.
 
 ### Этап 0. Репозиторий
 
@@ -131,7 +132,7 @@
 - LibreOffice — конвертация и проверка DOCX;
 - Python 3.12 с `python-docx` и `docxtpl` — сборка DOCX из Word-шаблона.
 
-Дальше подключаются Mermaid/D2/Excalidraw для схем, Slidev/Marp для колод,
+Дальше подключаются Mermaid/D2/Excalidraw для схем, Slidev/Marp для презентаций,
 Playwright для скриншотов, VHS для терминальных демонстраций. Это этапы 4–5,
 не начальный контур.
 

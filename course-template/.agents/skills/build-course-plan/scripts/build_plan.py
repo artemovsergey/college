@@ -62,6 +62,8 @@ def main() -> int:
         "practice": hours.get("practice", 0),
         "course_design": hours.get("course_design", 0),
         "selfstudy": hours.get("selfstudy", 0),
+        "consultation": hours.get("consultation", 0),
+        "exam": hours.get("exam", 0),
     }
     plan_outcomes = [
         {"code": item.get("code"), "text": item.get("text")}
