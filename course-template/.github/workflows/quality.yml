@@ -169,7 +169,7 @@ jobs:
         with:
           # Версия закреплена: .lychee.toml использует её ключи.
           lycheeVersion: v0.24.2
-          args: --config lychee.toml --no-progress './**/*.md'
+          args: --config .lychee.toml --no-progress './**/*.md'
           fail: true
 
   # Публикация: УМК и сайт собираются из готовых материалов. PDF печатается
