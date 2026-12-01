@@ -113,6 +113,9 @@ jobs:
   presentation-visual:
     runs-on: ubuntu-latest
     continue-on-error: true
+    # Установка Chromium занимает минуты, а собранных HTML-презентаций пока нет:
+    # гоняем вручную или по метке [visual] в сообщении коммита.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[visual]')
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
