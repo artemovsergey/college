@@ -49,6 +49,14 @@ permissions:
 создаёшь в репозитории). Структура:
 
 ```markdown
+---
+object: course/chapter-01/practice-01.md
+verdict: да | нет
+reviewer: student-agent
+object_sha: sha256:<отпечаток проверенной версии>
+reviewed_at: 2026-12-07
+---
+
 # Прогон практики <id> глазами студента
 
 ## Итог
@@ -68,6 +76,10 @@ permissions:
 
 ## Вопросы к преподавателю
 ```
+
+`object_sha` бери командой `python3 scripts/pipeline.py sha <файл>` — по нему
+`pipeline.py` видит, что прогон относится к текущей версии практики. Без
+frontmatter или с чужим отпечатком отчёт не считается пройденным.
 
 ## Запреты
 

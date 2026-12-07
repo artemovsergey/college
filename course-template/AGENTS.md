@@ -109,6 +109,12 @@ course-<slug>/
 После методиста результат смотрит преподаватель. Без его решения нельзя менять
 часы, номера и состав занятий.
 
+Провал ворот не пропускает этап: `scripts/pipeline.py run` возвращает артефакт
+на доработку, а если в отчёте методиста указан `return_to` — на более ранний
+этап. После трёх попыток цикл останавливается и пишет `docs/pipeline-blocked.md`.
+Этапы 0–3 после успеха ждут утверждения преподавателя, этапы 4–6 продолжаются
+автоматически.
+
 ## 5. Правила
 
 - Не выдумывать номера ФГОС, приказы, профстандарты, API и версии библиотек.
@@ -161,6 +167,8 @@ course-<slug>/
 | Статусы занятий | `python3 scripts/pipeline.py status` (`--json` для машин) |
 | Строгий аудит статусов | `python3 scripts/pipeline.py audit` (`--no-strict` — мягкий режим) |
 | Что делать дальше | `python3 scripts/pipeline.py next` (`--apply` — с прогоном ворот) |
+| Цикл до готовности | `python3 scripts/pipeline.py run --yes` (`--once`, `--stage`, `--lesson`, `--dry-run`) |
+| Отпечаток файла для `object_sha` | `python3 scripts/pipeline.py sha <файл>` |
 | РП ↔ КТП | `python3 scripts/check_ktp.py` |
 | Материалы (корень репозитория) | `python3 scripts/check_materials.py .` |
 | Исполнимость примеров | `python3 scripts/exec_examples.py . --only <файл>` |

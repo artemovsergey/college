@@ -34,6 +34,15 @@ applies_to: plan.yml, docs/plan-review.md
 | Провален один критерий с порогом ниже 5 | `после исправлений` |
 | Все критерии не ниже порога | `да` |
 
+## Куда возвращать
+
+`return_to` — самый ранний артефакт, где возник дефект:
+
+- `plan` — ошибка в самом `plan.yml` или frontmatter занятий;
+- `ktp` — план не сходится с КТП;
+- `rp` — план противоречит РП или компетенциям;
+- `none` — возврат не нужен.
+
 ## Обязательный прогон
 
 `python3 scripts/pipeline.py check` и `python3 .agents/skills/build-course-plan/scripts/build_plan.py --check`.

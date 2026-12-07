@@ -8,6 +8,9 @@
     python3 scripts/pipeline.py audit     # строгая проверка статусов (для CI)
     python3 scripts/pipeline.py next      # что делать дальше и какой командой
     python3 scripts/pipeline.py next --apply  # то же + прогон ворот этапа
+    python3 scripts/pipeline.py run       # показать цикл, не запуская модель
+    python3 scripts/pipeline.py run --yes # агент → ворота → отчёт → доработка
+    python3 scripts/pipeline.py sha <файл>  # отпечаток для object_sha
 
 Статус занятия считается по файлам, а не по ручным пометкам, и опирается на
 машиночитаемый отчёт проверки (см. `docs/pipeline.md`, раздел «Отчёт проверки»):
@@ -29,11 +32,15 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 import re
+import shlex
 import subprocess
 import sys
+import time
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +70,57 @@ OK_VERDICTS = ("да", "после исправлений", "ok", "yes")
 # ревью перестаёт что-либо значить.
 TRUSTED_REVIEWER = re.compile(r"methodist|методист", re.I)
 REVIEW_FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
+
+# Этапы пайплайна: номер → название. Порядок важен для возврата назад.
+STAGE_TITLES = {
+    0: "репозиторий",
+    1: "рабочая программа",
+    2: "КТП",
+    3: "план сборки",
+    4: "материалы занятий",
+    5: "УМК",
+    6: "публикация",
+}
+STAGE_KEYS = {0: "repo", 1: "rp", 2: "ktp", 3: "plan", 5: "umk", 6: "publish"}
+RETURN_KEYWORDS = {"repo", "rp", "ktp", "plan", "umk", "publish", "none"}
+KIND_RUBRICS = {
+    "lecture": "material-lecture@1",
+    "practice": "material-practice@1",
+    "selfwork": "material-practice@1",
+    "lab": "material-practice@1",
+    "presentation": "material-presentation@1",
+}
+KIND_AGENTS = {
+    "lecture": ("lecturer-agent", "write-deep-lecture"),
+    "practice": ("practitioner-agent", "write-guided-practice"),
+    "selfwork": ("practitioner-agent", "write-guided-practice"),
+    "lab": ("practitioner-agent", "write-guided-practice"),
+    "presentation": ("presenter-agent", "build-presentation"),
+}
+# Команда запуска агента. Меняется флагом --agent-cmd, чтобы тесты и
+# другие оболочки не зависели от opencode.
+AGENT_CMD = "opencode"
+RUNS_LOG = "docs/pipeline-runs.jsonl"
+BLOCKED_REPORT = "docs/pipeline-blocked.md"
+
+
+@dataclass
+class Target:
+    """Следующий артефакт пайплайна и всё, что нужно для его проверки."""
+
+    stage: int
+    key: str
+    title: str
+    reason: str
+    agent: str = ""
+    skill: str = ""
+    object: str = ""
+    report_stem: str = ""
+    rubric: str = ""
+    kind: str = ""
+    gates: list[str] = field(default_factory=list)
+    review: bool = False
+    student: bool = False
 
 
 def load(path: str) -> dict[str, Any]:
@@ -170,9 +228,12 @@ def report_state(report: Path, material: Path) -> tuple[str, str]:
     if head.get("_broken"):
         return "unverified", f"{report.name}: frontmatter не парсится"
 
+    return_to = str(head.get("return_to", "")).strip()
+    tail = f"; возврат: {return_to}" if return_to and return_to != "none" else ""
+
     verdict = str(head.get("verdict", "")).strip().lower()
     if verdict and verdict not in OK_VERDICTS:
-        return "rejected", f"{report.name}: вердикт «{head.get('verdict')}»"
+        return "rejected", f"{report.name}: вердикт «{head.get('verdict')}»{tail}"
     if not verdict:
         return "unverified", f"{report.name}: в отчёте нет verdict"
 
@@ -194,7 +255,7 @@ def report_state(report: Path, material: Path) -> tuple[str, str]:
             f"{report.name}: материал изменился после проверки "
             f"({declared[:20]}… ≠ {actual[:20]}…) — нужна перепроверка"
         )
-    return "reviewed", f"{report.name}: {head.get('verdict')}"
+    return "reviewed", f"{report.name}: {head.get('verdict')}{tail}"
 
 
 def recheck_count(stem: str) -> int:
@@ -436,94 +497,761 @@ def audit(strict: bool = True) -> int:
     return 0
 
 
-def next_step(run_gates: bool) -> int:
-    """Следующий шаг пайплайна: что делать и какой командой.
+def plan_lessons() -> list[dict[str, Any]]:
+    return [lesson for _section, lesson in iter_lessons(load("plan.yml"))]
 
-    Сам содержание не пишет и модель не запускает: координатор только находит
-    шаг, прогоняет механические ворота и останавливается на них.
-    """
-    plan = load("plan.yml")
-    sections = plan.get("sections") or []
-    if not sections:
-        print("Следующий шаг: этап 3 — собрать plan.yml")
-        print("  агент: course-planner-agent, скилл: build-course-plan")
-        print("  ворота: python3 .agents/skills/build-course-plan/scripts/build_plan.py --check")
-        return 0
 
+def lesson_by_id(lid: str) -> dict[str, Any] | None:
+    for lesson in plan_lessons():
+        if str(lesson.get("id", "")) == lid:
+            return lesson
+    return None
+
+
+def lesson_index(lid: str) -> int:
+    for index, lesson in enumerate(plan_lessons()):
+        if str(lesson.get("id", "")) == lid:
+            return index
+    return -1
+
+
+def review_ready(object_rel: str, stem: str) -> tuple[bool, str]:
+    """Проверенный методистом артефакт: отчёт есть и привязан к версии."""
+    material = ROOT / object_rel
+    if not material.exists():
+        return False, f"нет файла {object_rel}"
+    reports = find_reports(stem)
+    if not reports:
+        return False, f"нет отчёта docs/{stem}-review.md"
+    state, reason = report_state(reports[-1], material)
+    return state == "reviewed", reason
+
+
+def repo_ready() -> tuple[bool, str]:
+    if not (ROOT / "course.yaml").exists():
+        return False, "нет course.yaml"
+    normative = load("syllabus/normative.yml")
+    if not (normative.get("documents") or []):
+        return False, "нет реестра нормативных документов"
+    if not list((ROOT / "templates").glob("rp-*.docx")):
+        return False, "нет шаблона РП в templates/"
+    return True, ""
+
+
+def stage1_ready() -> tuple[bool, str]:
+    for rel in ("syllabus/rp.md", "syllabus/rp.yml"):
+        if not (ROOT / rel).exists():
+            return False, f"нет {rel}"
+    return review_ready("syllabus/rp.md", "rp")
+
+
+def stage2_ready() -> tuple[bool, str]:
+    for rel in ("syllabus/ktp.md", "syllabus/ktp.yml"):
+        if not (ROOT / rel).exists():
+            return False, f"нет {rel}"
+    return review_ready("syllabus/ktp.md", "ktp")
+
+
+def stage3_ready() -> tuple[bool, str]:
+    if not plan_lessons():
+        return False, "plan.yml без разделов"
+    if not (ROOT / "docs" / "plan-review.md").exists():
+        return False, "нет docs/plan-review.md"
+    return True, ""
+
+
+def stage5_ready() -> tuple[bool, str]:
+    if not (ROOT / "dist" / "umk" / "umk.md").exists():
+        return False, "УМК не собран"
+    return review_ready("dist/umk/umk.md", "umk")
+
+
+def stage6_ready() -> tuple[bool, str]:
+    if not (ROOT / "dist" / "site" / "index.html").exists():
+        return False, "сайт не собран"
+    return True, ""
+
+
+def target_for_stage(stage: int) -> Target:
+    if stage == 0:
+        ok, reason = repo_ready()
+        return Target(
+            0,
+            "repo",
+            "Репозиторий и нормативная база",
+            reason or "нужно заполнить course.yaml и реестр нормативки",
+            agent="course-architect-agent",
+            skill="init-course-repository",
+            object="course.yaml",
+            gates=["python3 scripts/check_repo.py"],
+        )
+    if stage == 1:
+        ok, reason = stage1_ready()
+        return Target(
+            1,
+            "rp",
+            "Рабочая программа",
+            reason or "РП не проверена",
+            agent="course-architect-agent",
+            skill="create-rp",
+            object="syllabus/rp.md",
+            report_stem="rp",
+            rubric="rp-ktp@1",
+            gates=["python3 scripts/preflight.py"],
+            review=True,
+        )
+    if stage == 2:
+        ok, reason = stage2_ready()
+        return Target(
+            2,
+            "ktp",
+            "Календарно-тематический план",
+            reason or "КТП не проверен",
+            agent="course-architect-agent",
+            skill="create-ktp",
+            object="syllabus/ktp.md",
+            report_stem="ktp",
+            rubric="rp-ktp@1",
+            gates=["python3 scripts/check_ktp.py"],
+            review=True,
+        )
+    if stage == 3:
+        ok, reason = stage3_ready()
+        return Target(
+            3,
+            "plan",
+            "План сборки plan.yml",
+            reason or "план не проверен",
+            agent="course-planner-agent",
+            skill="build-course-plan",
+            object="plan.yml",
+            gates=[
+                "python3 .agents/skills/build-course-plan/scripts/build_plan.py --check",
+                "python3 scripts/pipeline.py check",
+            ],
+        )
+    if stage == 5:
+        ok, reason = stage5_ready()
+        return Target(
+            5,
+            "umk",
+            "Учебно-методический комплекс",
+            reason or "УМК не проверен",
+            agent="umk-agent",
+            skill="assemble-umk",
+            object="dist/umk/umk.md",
+            report_stem="umk",
+            rubric="umk-layout@1",
+            gates=["python3 scripts/build_umk.py"],
+            review=True,
+        )
+    if stage == 6:
+        ok, reason = stage6_ready()
+        return Target(
+            6,
+            "publish",
+            "Публикация сайта и PDF",
+            reason or "публикация не собрана",
+            gates=[
+                "python3 scripts/build_site.py --no-pdf",
+                "python3 scripts/check_links.py",
+            ],
+        )
+    raise ValueError(f"неизвестный этап {stage}")
+
+
+def target_for_lesson(lesson: dict[str, Any], state: str, reason: str) -> Target:
+    lid = str(lesson.get("id", ""))
+    kind = str(lesson.get("kind", ""))
+    file = str(lesson.get("file", "") or "")
+    agent, skill = KIND_AGENTS.get(kind, KIND_AGENTS["lecture"])
+    rubric = KIND_RUBRICS.get(kind, KIND_RUBRICS["lecture"])
+    gates = ["python3 scripts/check_materials.py ."]
+    if kind in {"lecture", "practice", "selfwork", "lab"}:
+        gates.append(f"python3 scripts/exec_examples.py . --only {file}")
+    return Target(
+        4,
+        lid,
+        f"{lid} ({kind}) — {lesson.get('title', '')}",
+        f"{state} — {reason}",
+        agent=agent,
+        skill=skill,
+        object=file,
+        report_stem=Path(file).stem if file else "",
+        rubric=rubric,
+        kind=kind,
+        gates=gates,
+        review=True,
+        student=kind in PRACTICE_KINDS,
+    )
+
+
+def target_for_key(key: str) -> Target | None:
+    aliases = {
+        "repo": 0,
+        "rp": 1,
+        "ktp": 2,
+        "plan": 3,
+        "umk": 5,
+        "publish": 6,
+    }
+    if key in aliases:
+        return target_for_stage(aliases[key])
+    lesson = lesson_by_id(key)
+    if lesson is None:
+        return None
+    file = str(lesson.get("file", "") or "")
+    exists = bool(file) and (ROOT / file).exists()
+    planned = bool(lesson.get("planned", not exists))
     umk = ROOT / "dist" / "umk" / "umk.md"
     umk_text = umk.read_text(encoding="utf-8", errors="ignore") if umk.exists() else ""
-    target: dict[str, Any] | None = None
-    for _section, lesson in iter_lessons(plan):
+    state, reason = lesson_state(str(lesson.get("id", "")), file, str(lesson.get("kind", "")), planned, exists, umk_text)
+    return target_for_lesson(lesson, state, reason)
+
+
+def material_target(lesson_filter: str | None = None) -> Target | None:
+    umk = ROOT / "dist" / "umk" / "umk.md"
+    umk_text = umk.read_text(encoding="utf-8", errors="ignore") if umk.exists() else ""
+    for lesson in plan_lessons():
         lid = str(lesson.get("id", ""))
+        if lesson_filter and lid != lesson_filter:
+            continue
         file = str(lesson.get("file", "") or "")
-        kind = str(lesson.get("kind", ""))
         exists = bool(file) and (ROOT / file).exists()
         planned = bool(lesson.get("planned", not exists))
-        state, reason = lesson_state(lid, file, kind, planned, exists, umk_text)
-        if state != "ready":
-            target = {"lesson": lesson, "state": state, "reason": reason, "id": lid}
-            break
+        state, reason = lesson_state(lid, file, str(lesson.get("kind", "")), planned, exists, umk_text)
+        if lesson_filter or state not in {"reviewed", "ready"}:
+            return target_for_lesson(lesson, state, reason)
+    return None
 
+
+def locate_target(
+    forced_key: str | None = None,
+    stage_filter: int | None = None,
+    lesson_filter: str | None = None,
+) -> Target | None:
+    """Найти первый незакрытый артефакт; forced_key — адресат возврата."""
+    if forced_key and forced_key != "none":
+        return target_for_key(forced_key)
+    if lesson_filter:
+        return target_for_key(lesson_filter)
+    if stage_filter is not None:
+        if stage_filter == 4:
+            if not plan_lessons() or not (ROOT / "docs" / "plan-review.md").exists():
+                return target_for_stage(3)
+            return material_target()
+        return target_for_stage(stage_filter)
+
+    if not plan_lessons():
+        if not repo_ready()[0]:
+            return target_for_stage(0)
+        if not stage1_ready()[0]:
+            return target_for_stage(1)
+        if not stage2_ready()[0]:
+            return target_for_stage(2)
+        return target_for_stage(3)
+
+    if not (ROOT / "docs" / "plan-review.md").exists():
+        return target_for_stage(3)
+
+    target = material_target()
+    if target is not None:
+        return target
+    if not stage5_ready()[0]:
+        return target_for_stage(5)
+    if not stage6_ready()[0]:
+        return target_for_stage(6)
+    return None
+
+
+def target_done(target: Target) -> tuple[bool, str]:
+    if target.stage == 0:
+        return repo_ready()
+    if target.stage == 3:
+        return stage3_ready()
+    if target.stage == 6:
+        return stage6_ready()
+    if target.stage == 1:
+        return stage1_ready()
+    if target.stage == 2:
+        return stage2_ready()
+    if target.stage == 5:
+        return stage5_ready()
+    if target.stage == 4:
+        lesson = lesson_by_id(target.key)
+        if lesson is None:
+            return False, "занятие исчезло из plan.yml"
+        file = str(lesson.get("file", "") or "")
+        exists = bool(file) and (ROOT / file).exists()
+        planned = bool(lesson.get("planned", not exists))
+        umk = ROOT / "dist" / "umk" / "umk.md"
+        umk_text = umk.read_text(encoding="utf-8", errors="ignore") if umk.exists() else ""
+        state, reason = lesson_state(target.key, file, target.kind, planned, exists, umk_text)
+        return state in {"reviewed", "ready"}, f"{state} — {reason}"
+    return False, "неизвестный этап"
+
+
+def latest_report(target: Target) -> Path | None:
+    if not target.report_stem:
+        return None
+    reports = find_reports(target.report_stem)
+    return reports[-1] if reports else None
+
+
+def report_return_to(target: Target) -> str:
+    report = latest_report(target)
+    if report is None:
+        return ""
+    return str(read_frontmatter(report).get("return_to", "")).strip()
+
+
+def target_rank(key: str) -> tuple[int, int] | None:
+    stage = {"repo": 0, "rp": 1, "ktp": 2, "plan": 3, "umk": 5, "publish": 6}.get(key)
+    if stage is not None:
+        return stage, -1
+    index = lesson_index(key)
+    return (4, index) if index >= 0 else None
+
+
+def is_earlier(key: str, target: Target) -> bool:
+    left, right = target_rank(key), target_rank(target.key)
+    if left is None or right is None:
+        return False
+    return left < right
+
+
+def print_target(target: Target) -> None:
+    print(f"Следующий шаг: этап {target.stage} — {STAGE_TITLES[target.stage]}")
+    print(f"Артефакт: {target.key} — {target.title}")
+    if target.reason:
+        print(f"Причина: {target.reason}")
+    if target.agent:
+        print(f"Агент: {target.agent}, скилл: {target.skill}")
+    if target.student:
+        print("Дополнительно: student-agent проходит практику по тексту")
+    if target.gates:
+        print("Ворота этапа:")
+        for gate in target.gates:
+            print(f"  {gate}")
+    print("Цикл до готовности: python3 scripts/pipeline.py run --yes")
+
+
+def execute_gates(target: Target, timeout: int = 1800) -> tuple[bool, str]:
+    failed = False
+    evidence = ""
+    for gate in target.gates:
+        print(f"$ {gate}")
+        started = time.monotonic()
+        try:
+            result = subprocess.run(
+                gate,
+                shell=True,
+                cwd=ROOT,
+                text=True,
+                capture_output=True,
+                timeout=timeout,
+            )
+            code = result.returncode
+            output = (result.stdout + result.stderr).strip()
+        except subprocess.TimeoutExpired:
+            code = 124
+            output = f"таймаут {timeout} с"
+        except OSError as exc:
+            code = 127
+            output = f"не удалось запустить: {exc}"
+        duration = round(time.monotonic() - started, 1)
+        print(output[-3000:] if output else "(пусто)")
+        journal(
+            {
+                "event": "gate",
+                "target": target.key,
+                "command": gate,
+                "code": code,
+                "duration_s": duration,
+            }
+        )
+        evidence += f"\n$ {gate}\n{output}"
+        if code != 0:
+            failed = True
+            print(f"  ВОРОТА НЕ ПРОЙДЕНЫ (код {code})")
+            break
+    return not failed, evidence
+
+
+def run_agent(agent: str, prompt: str, timeout: int) -> tuple[int, str, float]:
+    command = shlex.split(AGENT_CMD) + ["run", "--agent", agent, "--auto", prompt]
+    print(f"$ {' '.join(shlex.quote(part) for part in command[:6])} …")
+    started = time.monotonic()
+    try:
+        result = subprocess.run(
+            command,
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            timeout=timeout,
+        )
+        code = result.returncode
+        output = (result.stdout + result.stderr).strip()
+    except subprocess.TimeoutExpired:
+        code = 124
+        output = f"таймаут {timeout} с"
+    except OSError as exc:
+        code = 127
+        output = f"не удалось запустить агента: {exc}"
+    duration = round(time.monotonic() - started, 1)
+    print(output[-4000:] if output else "(пусто)")
+    return code, output, duration
+
+
+def journal(record: dict[str, Any]) -> None:
+    path = ROOT / RUNS_LOG
+    path.parent.mkdir(parents=True, exist_ok=True)
+    line = {
+        "at": dt.datetime.now().isoformat(timespec="seconds"),
+        **record,
+    }
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(line, ensure_ascii=False) + "\n")
+
+
+def next_report_path(stem: str) -> str:
+    reports = find_reports(stem)
+    if not reports:
+        return f"docs/{stem}-review.md"
+    return f"docs/{stem}-recheck-{len(reports)}.md"
+
+
+def write_feedback(target: Target, attempt: int, reason: str, evidence: str) -> Path:
+    safe = re.sub(r"[^A-Za-z0-9_.-]+", "-", target.key)
+    path = ROOT / "docs" / "rework" / f"{safe}-attempt-{attempt}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    report = latest_report(target)
+    text = f"""# Доработка: {target.key}
+
+- Этап: {target.stage} — {STAGE_TITLES[target.stage]}
+- Артефакт: `{target.object}`
+- Попытка: {attempt}
+- Отчёт проверки: `{report.relative_to(ROOT) if report else "нет"}`
+
+## Причина возврата
+
+{reason}
+
+## Что показали ворота и проверка
+
+```text
+{evidence[-4000:]}
+```
+
+## Что сделать
+
+1. Прочитай причину и замечания выше.
+2. Исправь артефакт `{target.object}` и связанные с ним файлы.
+3. Не правь `plan.yml` руками: он собирается из `ktp.yml` и frontmatter.
+4. После правки запусти `python3 scripts/pipeline.py next --apply`.
+"""
+    path.write_text(text, encoding="utf-8")
+    print(f"Замечания записаны: {path.relative_to(ROOT)}")
+    return path
+
+
+def write_blocked(target: Target, attempts: int, reason: str) -> None:
+    path = ROOT / BLOCKED_REPORT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    stamp = dt.datetime.now().isoformat(timespec="seconds")
+    text = f"""
+## {stamp} — {target.key}
+
+- Этап: {target.stage} — {STAGE_TITLES[target.stage]}
+- Артефакт: `{target.object}`
+- Попыток: {attempts}
+- Причина: {reason}
+
+Нужно решение преподавателя: это сигнал о постановке или скилле, а не о модели.
+"""
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(text)
+    print(f"Пайплайн остановлен. Отчёт: {path.relative_to(ROOT)}")
+
+
+def agent_prompt(target: Target, attempt: int) -> str:
+    feedback = ROOT / "docs" / "rework" / f"{re.sub(r'[^A-Za-z0-9_.-]+', '-', target.key)}-attempt-{attempt - 1}.md"
+    lines = [
+        f"Работай в корне репозитория `{ROOT}`.",
+        f"Этап {target.stage} — {STAGE_TITLES[target.stage]}.",
+        f"Артефакт: `{target.object}` ({target.title}).",
+        f"Используй скилл `{target.skill}`.",
+    ]
+    if target.stage == 3:
+        lines.append(
+            "Проверь plan.yml и создай или обнови `docs/plan-review.md` "
+            "по рубрике `course-plan@1`. plan.yml руками не правь."
+        )
+    if target.stage == 4:
+        lines.append(
+            "Занятие задано в plan.yml. Соблюдай пререквизиты: "
+            "практика опирается на лекцию, презентация — на лекцию."
+        )
+    if feedback.exists():
+        lines.append(
+            f"Перед работой прочитай замечания: `{feedback.relative_to(ROOT)}`."
+        )
+    lines.append("Не запускай методиста и не подменяй его отчёт своим.")
+    return "\n".join(lines)
+
+
+def student_prompt(target: Target) -> str:
+    return "\n".join(
+        [
+            f"Пройди практику `{target.object}` буквально по тексту, как студент 3 курса.",
+            "Работай в чистом каталоге, без лекции и эталона.",
+            f"Запиши отчёт в `docs/student-run-{target.key}.md`.",
+            "Отчёт начинается с frontmatter:",
+            "---",
+            f"object: {target.object}",
+            "verdict: да | нет",
+            "reviewer: student-agent",
+            f"object_sha: <вывод python3 scripts/pipeline.py sha {target.object}>",
+            "reviewed_at: <дата>",
+            "---",
+            "Если шаг не проходит — verdict: нет и точное место, где застрял.",
+        ]
+    )
+
+
+def methodist_prompt(target: Target, report_path: str) -> str:
+    report = latest_report(target)
+    previous = f"\nПредыдущий отчёт: `{report.relative_to(ROOT)}`." if report else ""
+    return "\n".join(
+        [
+            f"Проверь объект `{target.object}` по рубрике `{target.rubric}`.",
+            f"Запиши отчёт строго в `{report_path}`.{previous}",
+            "Отчёт начинается с frontmatter:",
+            "---",
+            f"object: {target.object}",
+            "verdict: да | после исправлений | нет",
+            f"rubric: {target.rubric}",
+            f"object_sha: <вывод python3 scripts/pipeline.py sha {target.object}>",
+            "reviewed_at: <дата>",
+            "reviewer: methodist-agent",
+            "model: <модель>",
+            f"rework: {max(0, len(find_reports(target.report_stem)) - 1)}",
+            "return_to: <адрес возврата или none>",
+            "---",
+            "return_to выбирай по причине:",
+            f"- `{target.key}` — если дефект в самом артефакте;",
+            "- `rp`, `ktp`, `plan`, `umk` — если дефект в источнике выше;",
+            "- id занятия — если нужна доработка конкретного занятия;",
+            "- `none` — если возврат не нужен.",
+            "Ничего, кроме отчёта, не меняй.",
+        ]
+    )
+
+
+def run_pipeline(
+    *,
+    yes: bool,
+    once: bool,
+    dry_run: bool,
+    max_attempts: int,
+    max_steps: int,
+    timeout: int,
+    stage: int | None,
+    lesson: str | None,
+) -> int:
+    if stage is not None and not 0 <= stage <= 6:
+        print("--stage должен быть от 0 до 6")
+        return 2
+
+    target = locate_target(stage_filter=stage, lesson_filter=lesson)
     if target is None:
-        print("Следующий шаг: все занятия в статусе ready — этап 6, публикация")
-        print("  ворота: python3 scripts/build_site.py --no-pdf && python3 scripts/check_links.py")
+        if stage is not None:
+            print(f"Этап {stage} — {STAGE_TITLES[stage]}: завершён")
+        else:
+            print("Пайплайн: все этапы пройдены, публикация собрана")
+        return 0
+    if dry_run or not yes:
+        print_target(target)
+        if target.agent:
+            print(
+                "Команда: python3 scripts/pipeline.py run --yes"
+                + (f" --stage {stage}" if stage is not None else "")
+                + (f" --lesson {lesson}" if lesson else "")
+            )
+        print("Запуск модели не выполнялся: добавь --yes.")
         return 0
 
-    lesson = target["lesson"]
-    lid, kind = target["id"], str(lesson.get("kind", ""))
-    file = str(lesson.get("file", "") or "")
-    state = target["state"]
-    print(f"Следующее занятие: {lid} ({kind}) — {lesson.get('title', '')}")
-    print(f"Статус: {state} — {target['reason']}")
+    attempts: dict[str, int] = {}
+    forced = lesson or ""
+    last_reason = ""
+    steps = 0
 
-    skill = {
-        "lecture": "write-deep-lecture",
-        "practice": "write-guided-practice",
-        "selfwork": "write-guided-practice",
-        "presentation": "build-presentation",
-    }.get(kind, "write-deep-lecture")
-    agent = {
-        "lecture": "lecturer-agent",
-        "practice": "practitioner-agent",
-        "selfwork": "practitioner-agent",
-        "presentation": "presenter-agent",
-    }.get(kind, "lecturer-agent")
+    while steps < max_steps:
+        target = locate_target(
+            forced_key=forced or None,
+            stage_filter=stage,
+            lesson_filter=lesson if not forced else None,
+        )
+        forced = ""
+        if target is None:
+            if stage is not None:
+                print(f"Этап {stage} — {STAGE_TITLES[stage]}: завершён")
+            else:
+                print("Пайплайн: все этапы пройдены, публикация собрана")
+            return 0
 
-    if state in {"planned", "draft"}:
-        print(f"Действие: {agent} + скилл {skill}")
-        print(f"  opencode run --agent {agent} \"занятие {lid} по plan.yml\"")
-    elif state == "awaiting-student":
-        print("Действие: student-agent проходит практику по тексту")
-        print(f"  открыть {file} и пройти шаги буквально, отчёт — docs/student-run-{lid}.md")
-    else:
-        print("Действие: перепроверка методистом и новый отчёт")
-        print("  агент: methodist-agent, отчёт с frontmatter (verdict, object_sha)")
+        key = target.key
+        attempts[key] = attempts.get(key, 0) + 1
+        attempt = attempts[key]
+        if attempt > max_attempts:
+            write_blocked(target, max_attempts, last_reason)
+            return 1
 
-    # Ворота принимают корень репозитория и сами находят материалы:
-    # check_materials.py ждёт корень, exec_examples.py — корень плюс --only.
-    gates = {
-        "lecture": [
-            "python3 scripts/check_materials.py .",
-            f"python3 scripts/exec_examples.py . --only {file}",
-        ],
-    }.get(kind, ["python3 scripts/check_materials.py ."])
-    print("Ворота этапа:")
-    for gate in gates:
-        print(f"  {gate}")
+        steps += 1
+        print()
+        print("=" * 70)
+        print(f"Этап {target.stage}: {target.key} — {target.title}")
+        print(f"Попытка {attempt}/{max_attempts}")
+        print("=" * 70)
 
-    if run_gates:
-        print("Прогон ворот:")
-        failed = False
-        for gate in gates:
-            print(f"$ {gate}")
-            result = subprocess.run(gate, shell=True, cwd=ROOT, text=True, capture_output=True)
-            output = (result.stdout + result.stderr).strip()
-            print(output[-2000:] if output else "(пусто)")
-            if result.returncode != 0:
-                failed = True
-                print(f"  ВОРОТА НЕ ПРОЙДЕНЫ (код {result.returncode})")
-        return 1 if failed else 0
-    return 0
+        if target.agent:
+            prompt = agent_prompt(target, attempt)
+            code, output, duration = run_agent(target.agent, prompt, timeout)
+            journal(
+                {
+                    "event": "agent",
+                    "target": key,
+                    "attempt": attempt,
+                    "agent": target.agent,
+                    "code": code,
+                    "duration_s": duration,
+                }
+            )
+            if code != 0:
+                last_reason = f"агент {target.agent} завершился с кодом {code}"
+                write_feedback(target, attempt, last_reason, output)
+                if once:
+                    return 1
+                continue
+
+        gates_ok, evidence = execute_gates(target, timeout)
+        journal(
+            {
+                "event": "gates",
+                "target": key,
+                "attempt": attempt,
+                "ok": gates_ok,
+            }
+        )
+        if not gates_ok:
+            last_reason = "ворота этапа не пройдены"
+            write_feedback(target, attempt, last_reason, evidence)
+            if once:
+                return 1
+            continue
+
+        if target.student:
+            run_ok, reason = student_run_ok(target)
+            if not run_ok:
+                code, output, duration = run_agent("student-agent", student_prompt(target), timeout)
+                journal(
+                    {
+                        "event": "agent",
+                        "target": key,
+                        "attempt": attempt,
+                        "agent": "student-agent",
+                        "code": code,
+                        "duration_s": duration,
+                    }
+                )
+                evidence += f"\nstudent-agent: {output[-3000:]}"
+
+        if target.review:
+            report_path = next_report_path(target.report_stem)
+            code, output, duration = run_agent(
+                "methodist-agent",
+                methodist_prompt(target, report_path),
+                timeout,
+            )
+            journal(
+                {
+                    "event": "agent",
+                    "target": key,
+                    "attempt": attempt,
+                    "agent": "methodist-agent",
+                    "code": code,
+                    "duration_s": duration,
+                }
+            )
+            evidence += f"\nmethodist-agent: {output[-3000:]}"
+
+        done, reason = target_done(target)
+        journal(
+            {
+                "event": "result",
+                "target": key,
+                "attempt": attempt,
+                "ok": done,
+                "reason": reason,
+            }
+        )
+        if done:
+            print(f"ЭТАП ПРОЙДЕН: {target.key} — {reason or 'готово'}")
+            if target.stage <= 3:
+                print(
+                    f"Этап {target.stage} закрыт. По политике пайплайна его "
+                    f"утверждает преподаватель; следующий запуск продолжит дальше."
+                )
+                return 0
+            if once:
+                return 0
+            continue
+
+        last_reason = reason
+        feedback = write_feedback(target, attempt, reason, evidence)
+        print(f"НЕ ПРОЙДЕНО: {reason}")
+        print(f"Замечания: {feedback.relative_to(ROOT)}")
+        return_to = report_return_to(target)
+        if return_to and return_to != "none" and is_earlier(return_to, target):
+            print(f"Возврат на предыдущий этап: {return_to}")
+            forced = return_to
+        elif return_to and return_to != "none":
+            print(f"return_to={return_to} не раньше текущего — повторяю текущий артефакт")
+        if once:
+            return 1
+
+    write_blocked(target, max_attempts, last_reason)
+    return 1
+
+
+def student_run_ok(target: Target) -> tuple[bool, str]:
+    runs = student_reports(target.key)
+    if not runs:
+        return False, "нет прогона student-agent"
+    head = read_frontmatter(runs[-1])
+    if not head:
+        return False, f"{runs[-1].name}: нет frontmatter"
+    verdict = str(head.get("verdict", "")).strip().lower()
+    if verdict not in OK_VERDICTS:
+        return False, f"{runs[-1].name}: студент не прошёл"
+    declared = str(head.get("object_sha", "")).strip()
+    material = ROOT / target.object
+    if declared and material.exists() and declared != file_sha(material):
+        return False, f"{runs[-1].name}: практика изменилась после прогона"
+    return True, ""
+
+
+def next_step(run_gates: bool) -> int:
+    """Следующий шаг пайплайна: этап, артефакт, агент и ворота."""
+    target = locate_target()
+    if target is None:
+        print("Следующий шаг: все этапы пройдены, публикация собрана")
+        return 0
+    print_target(target)
+    if not run_gates:
+        return 0
+    ok, _ = execute_gates(target)
+    return 0 if ok else 1
 
 
 def print_report() -> None:
@@ -535,26 +1263,135 @@ def print_report() -> None:
         print(f"OK: проверка пройдена, предупреждений {len(WARNINGS)}")
 
 
+def parse_cli(argv: list[str]) -> tuple[str | None, dict[str, Any], list[str]]:
+    value_flags = {
+        "--max-attempts",
+        "--max-steps",
+        "--timeout",
+        "--agent-cmd",
+        "--stage",
+        "--lesson",
+    }
+    command: str | None = None
+    opts: dict[str, Any] = {}
+    positionals: list[str] = []
+    index = 0
+    while index < len(argv):
+        arg = argv[index]
+        if arg.startswith("--"):
+            if "=" in arg:
+                key, value = arg.split("=", 1)
+                opts[key] = value
+            elif arg in value_flags:
+                if index + 1 >= len(argv):
+                    raise ValueError(f"{arg} требует значение")
+                opts[arg] = argv[index + 1]
+                index += 1
+            else:
+                opts[arg] = True
+        elif command is None:
+            command = arg
+        else:
+            positionals.append(arg)
+        index += 1
+    return command, opts, positionals
+
+
+def sha_command(path: str) -> int:
+    material = ROOT / path
+    if not material.exists():
+        print(f"ERROR: нет файла {path}")
+        return 1
+    print(file_sha(material))
+    return 0
+
+
 def main() -> int:
-    args = [a for a in sys.argv[1:]]
-    flags = {a for a in args if a.startswith("--")}
-    rest = [a for a in args if not a.startswith("--")]
-    known_flags = {"--apply", "--json", "--no-strict"}
-    unknown = flags - known_flags
-    if unknown or len(rest) != 1 or rest[0] not in {"check", "status", "audit", "next"}:
-        print(
-            "usage: python3 scripts/pipeline.py check|status|audit|next "
-            "[--json] [--apply] [--no-strict]"
-        )
+    try:
+        command, opts, positionals = parse_cli(sys.argv[1:])
+    except ValueError as exc:
+        print(f"ERROR: {exc}")
         return 2
-    command = rest[0]
+
+    known = {
+        "--apply",
+        "--json",
+        "--no-strict",
+        "--yes",
+        "--once",
+        "--dry-run",
+        "--max-attempts",
+        "--max-steps",
+        "--timeout",
+        "--agent-cmd",
+        "--stage",
+        "--lesson",
+        "--help",
+    }
+    unknown = set(opts) - known
+    usage = (
+        "usage: python3 scripts/pipeline.py "
+        "check|status|audit|next|run|sha [опции]\n"
+        "  next [--apply]\n"
+        "  status [--json]\n"
+        "  audit [--no-strict]\n"
+        "  sha <файл>\n"
+        "  run [--yes] [--once] [--dry-run] [--stage 0..6] [--lesson <id>]\n"
+        "      [--max-attempts 3] [--max-steps 60] [--timeout 1800]\n"
+        "      [--agent-cmd opencode]"
+    )
+    if opts.get("--help") or command in {None, "help"}:
+        print(usage)
+        return 0
+    if unknown:
+        print(f"ERROR: неизвестные опции: {', '.join(sorted(unknown))}")
+        print(usage)
+        return 2
+
+    if command == "sha":
+        if len(positionals) != 1:
+            print(usage)
+            return 2
+        return sha_command(positionals[0])
+    if positionals:
+        print(f"ERROR: лишние аргументы: {' '.join(positionals)}")
+        print(usage)
+        return 2
+
     if command == "check":
         return check()
     if command == "status":
-        return status(as_json="--json" in flags)
+        return status(as_json="--json" in opts)
     if command == "audit":
-        return audit(strict="--no-strict" not in flags)
-    return next_step(run_gates="--apply" in flags)
+        return audit(strict="--no-strict" not in opts)
+    if command == "next":
+        return next_step(run_gates="--apply" in opts)
+    if command == "run":
+        global AGENT_CMD
+        AGENT_CMD = str(opts.get("--agent-cmd", AGENT_CMD))
+        try:
+            max_attempts = int(opts.get("--max-attempts", 3))
+            max_steps = int(opts.get("--max-steps", 60))
+            timeout = int(opts.get("--timeout", 1800))
+            stage = int(opts["--stage"]) if "--stage" in opts else None
+        except (TypeError, ValueError):
+            print("ERROR: числовые опции должны быть целыми")
+            return 2
+        if max_attempts < 1 or max_steps < 1 or timeout < 1:
+            print("ERROR: лимиты должны быть положительными")
+            return 2
+        return run_pipeline(
+            yes="--yes" in opts,
+            once="--once" in opts,
+            dry_run="--dry-run" in opts,
+            max_attempts=max_attempts,
+            max_steps=max_steps,
+            timeout=timeout,
+            stage=stage,
+            lesson=str(opts["--lesson"]) if "--lesson" in opts else None,
+        )
+    print(usage)
+    return 2
 
 
 if __name__ == "__main__":

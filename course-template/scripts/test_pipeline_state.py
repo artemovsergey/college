@@ -48,7 +48,14 @@ def sha(text: str) -> str:
     return "sha256:" + hashlib.sha256(text.replace("\r\n", "\n").encode("utf-8")).hexdigest()
 
 
-def report(verdict: str, object_path: str, object_sha: str, reviewer: str = "methodist-agent") -> str:
+def report(
+    verdict: str,
+    object_path: str,
+    object_sha: str,
+    reviewer: str = "methodist-agent",
+    return_to: str = "",
+) -> str:
+    tail = f"return_to: {return_to}\n" if return_to else ""
     return (
         "---\n"
         f"object: {object_path}\n"
@@ -57,6 +64,7 @@ def report(verdict: str, object_path: str, object_sha: str, reviewer: str = "met
         f"object_sha: {object_sha}\n"
         "reviewed_at: 2026-12-01\n"
         f"reviewer: {reviewer}\n"
+        f"{tail}"
         "---\n\nРубрика: material-lecture@1\n"
     )
 
@@ -70,6 +78,7 @@ class Repo:
         (self.root / "course" / "chapter-01").mkdir(parents=True)
         (self.root / "docs").mkdir()
         (self.root / "plan.yml").write_text(PLAN, encoding="utf-8")
+        (self.root / "docs" / "plan-review.md").write_text("# План\n\nПроверен.\n", encoding="utf-8")
         (self.root / "course/chapter-01/lecture-01.md").write_text(LESSON, encoding="utf-8")
         (self.root / "course/chapter-01/practice-01.md").write_text(PRACTICE, encoding="utf-8")
 
@@ -197,6 +206,61 @@ class PipelineStateTest(unittest.TestCase):
         result = self.repo.run("next")
         self.assertIn("1-l1", result.stdout)
         self.assertIn("lecturer-agent", result.stdout)
+
+    def test_next_without_plan_starts_at_repository(self) -> None:
+        (self.repo.root / "plan.yml").unlink()
+        (self.repo.root / "docs" / "plan-review.md").unlink()
+        result = self.repo.run("next")
+        self.assertIn("этап 0", result.stdout.lower())
+        self.assertIn("course-architect-agent", result.stdout)
+
+    def test_next_requires_plan_review(self) -> None:
+        (self.repo.root / "docs" / "plan-review.md").unlink()
+        result = self.repo.run("next")
+        self.assertIn("этап 3", result.stdout.lower())
+        self.assertIn("plan-review", result.stdout)
+
+    def test_return_to_is_visible_in_status(self) -> None:
+        self.repo.write(
+            "docs/lecture-01-review.md",
+            report(
+                "нет",
+                "course/chapter-01/lecture-01.md",
+                sha(LESSON),
+                return_to="1-l1",
+            ),
+        )
+        result = self.repo.run("status")
+        self.assertIn("возврат: 1-l1", result.stdout)
+
+    def test_sha_command_prints_fingerprint(self) -> None:
+        result = self.repo.run("sha", "course/chapter-01/lecture-01.md")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.strip(), sha(LESSON))
+
+    def test_run_without_yes_does_not_start_agent(self) -> None:
+        result = self.repo.run("run", "--agent-cmd", "/bin/false")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("--yes", result.stdout)
+
+    def test_run_dry_run_shows_agent(self) -> None:
+        result = self.repo.run("run", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("lecturer-agent", result.stdout)
+        self.assertIn("--yes", result.stdout)
+
+    def test_run_blocks_after_three_failed_attempts(self) -> None:
+        result = self.repo.run("run", "--yes", "--agent-cmd", "/bin/true")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("Пайплайн остановлен", result.stdout)
+        blocked = self.repo.root / "docs" / "pipeline-blocked.md"
+        self.assertTrue(blocked.exists())
+        attempts = [
+            line
+            for line in blocked.read_text(encoding="utf-8").splitlines()
+            if line.startswith("- Попыток:")
+        ]
+        self.assertEqual(attempts, ["- Попыток: 3"])
 
     def test_audit_passes_when_everything_reviewed(self) -> None:
         self.repo.write(
