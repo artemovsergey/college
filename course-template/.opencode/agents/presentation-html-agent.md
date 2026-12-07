@@ -1,7 +1,7 @@
 ---
 description: Собирает яркую интерактивную презентацию к готовой лекции — слайды по визуальному стандарту, тема курса, анимации, заметки докладчика, PDF для печати. Лекцию и факты не переписывает.
 mode: all
-model: deepseek/deepseek-flash
+model: opencode-go/deepseek-v4.1-flash
 permissions:
   - action: edit
     resource: "*"

@@ -1,7 +1,7 @@
 ---
 description: Практик-агент — пишет пошаговую практику или самостоятельную работу по одному занятию из plan.yml со скриншотами шагов, вариантами, эталоном, тестами и критериями, сдаёт методисту. Лекции и презентации не пишет.
 mode: all
-model: deepseek/deepseek-flash
+model: opencode-go/deepseek-v4.1-flash
 permissions:
   - action: edit
     resource: "*"
