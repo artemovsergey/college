@@ -645,8 +645,13 @@ def main(argv: list[str]) -> int:
 
         # Заготовка: содержание ещё не написано. Проверять её по чек-листу
         # материала бессмысленно — иначе каждый новый курс стартует с
-        # десятков «ошибок» на файлах, которых ещё нет.
-        if (not body.strip() and meta.get('planned') is not False
+        # десятков «ошибок» на файлах, которых ещё нет. Заголовок содержанием
+        # не считается: шаблон этапа 2 оставляет в файле только `# Название`.
+        body_without_headings = '\n'.join(
+            line for line in body.splitlines()
+            if line.strip() and not line.lstrip().startswith('#')
+        )
+        if (not body_without_headings and meta.get('planned') is not False
                 and lesson.get('planned') is not False):
             stubs += 1
             continue

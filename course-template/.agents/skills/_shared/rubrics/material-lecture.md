@@ -58,5 +58,6 @@ applies_to: course/**/lecture-*.md
 ## Обязательный прогон
 
 Вердикт по `facts` и `code` нельзя ставить «на глаз»: методист запускает
-`python3 scripts/check_materials.py <файл>` и `python3 scripts/exec_examples.py <файл>`
-и ссылается на результат в отчёте.
+`python3 scripts/check_materials.py .` и
+`python3 scripts/exec_examples.py . --only <файл>` и ссылается на результат
+в отчёте.

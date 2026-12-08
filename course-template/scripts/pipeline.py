@@ -35,8 +35,10 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import time
@@ -836,7 +838,7 @@ def print_target(target: Target) -> None:
     print("Цикл до готовности: python3 scripts/pipeline.py run --yes")
 
 
-def execute_gates(target: Target, timeout: int = 1800) -> tuple[bool, str]:
+def execute_gates(target: Target, timeout: int = 3600) -> tuple[bool, str]:
     failed = False
     evidence = ""
     for gate in target.gates:
@@ -882,19 +884,30 @@ def run_agent(agent: str, prompt: str, timeout: int) -> tuple[int, str, float]:
     command = shlex.split(AGENT_CMD) + ["run", "--agent", agent, "--auto", prompt]
     print(f"$ {' '.join(shlex.quote(part) for part in command[:6])} …")
     started = time.monotonic()
+    proc: subprocess.Popen[str] | None = None
     try:
-        result = subprocess.run(
+        proc = subprocess.Popen(
             command,
             cwd=ROOT,
             text=True,
-            capture_output=True,
-            timeout=timeout,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            start_new_session=True,
         )
-        code = result.returncode
-        output = (result.stdout + result.stderr).strip()
-    except subprocess.TimeoutExpired:
-        code = 124
-        output = f"таймаут {timeout} с"
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout)
+            code = proc.returncode
+            output = (stdout + stderr).strip()
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            stdout, stderr = proc.communicate()
+            code = 124
+            output = (
+                f"таймаут {timeout} с; агент и его дочерние процессы остановлены"
+            )
     except OSError as exc:
         code = 127
         output = f"не удалось запустить агента: {exc}"
@@ -992,6 +1005,10 @@ def agent_prompt(target: Target, attempt: int) -> str:
             "Занятие задано в plan.yml. Соблюдай пререквизиты: "
             "практика опирается на лекцию, презентация — на лекцию."
         )
+        if target.student:
+            lines.append(
+                "Не запускай student-agent: пайплайн запустит его сам после ворот."
+            )
     if feedback.exists():
         lines.append(
             f"Перед работой прочитай замечания: `{feedback.relative_to(ROOT)}`."
@@ -1337,7 +1354,7 @@ def main() -> int:
         "  audit [--no-strict]\n"
         "  sha <файл>\n"
         "  run [--yes] [--once] [--dry-run] [--stage 0..6] [--lesson <id>]\n"
-        "      [--max-attempts 3] [--max-steps 60] [--timeout 1800]\n"
+        "      [--max-attempts 3] [--max-steps 60] [--timeout 3600]\n"
         "      [--agent-cmd opencode]"
     )
     if opts.get("--help") or command in {None, "help"}:
@@ -1372,7 +1389,7 @@ def main() -> int:
         try:
             max_attempts = int(opts.get("--max-attempts", 3))
             max_steps = int(opts.get("--max-steps", 60))
-            timeout = int(opts.get("--timeout", 1800))
+            timeout = int(opts.get("--timeout", 3600))
             stage = int(opts["--stage"]) if "--stage" in opts else None
         except (TypeError, ValueError):
             print("ERROR: числовые опции должны быть целыми")
