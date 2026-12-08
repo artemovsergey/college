@@ -253,7 +253,8 @@ python3 scripts/pipeline.py sha course/chapter-01/lecture-01.md
   `templates/presentation/`) и доска Excalidraw (`build-presentation-board`,
   `scripts/build_board.py`). Оба собираются из одного `presentation-NN.md`;
   доска кладёт в `presentations/built/<id>/` файлы `board.excalidraw`,
-  `board.png` и `board.url`.
+  `board.png` и `board.url`. Для студента публикуются PDF и доска; HTML-колода
+  остаётся экспериментальной и в README и на сайте курса не рекламируется.
 - Ворота `scripts/exec_examples.py`: команды из блоков `text` исполняются в
   эталонном сценарии `assets/exec/<id>/`, вывод сверяется с написанным; блоки
   `csharp` ищутся в эталоне. Придуманный вывод и дрейф кода — ошибка.

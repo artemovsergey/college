@@ -119,14 +119,16 @@ def readme_text(plan: dict, meta: dict) -> str:
             lid = str(lesson.get("id") or "")
             base = ROOT / "presentations" / "built" / lid
             slides = base / "index.html"
+            pdf = base / "course.pdf"
             board = base / "board.excalidraw"
             preview = base / "board.png"
             share = base / "board.url"
-            if slides.exists() or board.exists():
+            if slides.exists() or pdf.exists() or board.exists():
                 presentations.append({
                     "label": label,
                     "id": lid,
                     "slides": "1" if slides.exists() else "",
+                    "pdf": "1" if pdf.exists() else "",
                     "board": "1" if board.exists() else "",
                     "preview": "1" if preview.exists() else "",
                     "share": share.read_text(encoding="utf-8").strip()
@@ -140,11 +142,10 @@ def readme_text(plan: dict, meta: dict) -> str:
         for deck in presentations:
             label = deck["label"]
             lid = deck["id"]
-            if deck["slides"]:
-                if pages:
-                    lines.append(f"- [{label} (HTML)]({pages}/presentations/{lid}/)")
-                else:
-                    lines.append(f"- [{label} (HTML)](presentations/built/{lid}/index.html)")
+            if deck["pdf"]:
+                target = (f"{pages}/presentations/{lid}/course.pdf"
+                          if pages else f"presentations/built/{lid}/course.pdf")
+                lines.append(f"- [{label} (PDF)]({target})")
             if deck["share"]:
                 lines.append(f"- [{label} (доска Excalidraw)]({deck['share']})")
             elif deck["board"]:
@@ -154,7 +155,12 @@ def readme_text(plan: dict, meta: dict) -> str:
             if deck["preview"]:
                 target = (f"{pages}/presentations/{lid}/board.png"
                           if pages else f"presentations/built/{lid}/board.png")
-                lines.append(f"- [{label} (предпросмотр доски)]({target})")
+                lines.append(f"- [{label} (общий предпросмотр доски, PNG 1600 px)]({target})")
+        lines.extend([
+            "",
+            "PDF и доска Excalidraw — основные форматы презентации. HTML-сборка",
+            "остаётся экспериментальной и в студенческом README не публикуется.",
+        ])
         lines.append("")
 
     lines.extend([

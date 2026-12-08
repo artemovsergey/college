@@ -28,6 +28,8 @@
    Каждый материал проходит методиста и ворота `scripts/check_materials.py`;
    команды лекции сверяются с реальным прогоном через `scripts/exec_examples.py`,
    а практика проходит проверку проходимости ролью `student-agent`.
+   Для студента публикуются PDF и доска Excalidraw; HTML-колода — экспериментальный
+   формат, её ссылка в README не выводится.
 8. **Собрать УМК** — `python3 scripts/build_umk.py`: `dist/umk/umk.md` и
    `umk.docx` по Положению об УМК. Агент `umk-agent` и скилл `assemble-umk`
    ведут этот этап.

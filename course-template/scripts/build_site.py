@@ -160,17 +160,17 @@ def copy_assets() -> int:
 
 
 def copy_built_presentations() -> int:
-    """Кладёт собранные React-презентации рядом с сайтом.
+    """Кладёт собранные презентации рядом с сайтом.
 
-    Приложение использует относительные `./assets/...`, поэтому его можно
-    открыть и на GitHub Pages по адресу /presentations/<lesson-id>/.
+    PDF и доска Excalidraw — основные форматы; HTML-колода остаётся
+    экспериментальной и копируется вместе с ними, но в индексе не ссылается.
     """
     source = ROOT / "presentations" / "built"
     if not source.exists():
         return 0
     copied = 0
     for deck in sorted(path for path in source.iterdir() if path.is_dir()):
-        if not (deck / "index.html").exists():
+        if not any(deck.iterdir()):
             continue
         target = SITE / "presentations" / deck.name
         if target.exists():
@@ -225,18 +225,21 @@ def index_page(plan: dict, meta: dict) -> str:
                 stem = Path(file).stem
                 title = f'<a href="chapter-01/{stem}.html">{lessons_title(lesson)}</a>'
                 links.append((lid, f"chapter-01/{stem}.html", lessons_title(lesson)))
-                built_deck = ROOT / "presentations" / "built" / lid / "index.html"
+                built = ROOT / "presentations" / "built" / lid
                 deck = str(lesson.get("presentation") or "")
-                if built_deck.exists():
-                    links.append((lid, f"presentations/{lid}/index.html",
-                                  f"Презентация (HTML) к занятию {lid}"))
+                if (built / "course.pdf").exists():
+                    links.append((lid, f"presentations/{lid}/course.pdf",
+                                  f"Презентация (PDF) к занятию {lid}"))
                 elif deck and (ROOT / deck).exists():
                     deck_stem = Path(deck).stem
                     links.append((lid, f"chapter-01/{deck_stem}.html",
                                   f"Презентация к занятию {lid}"))
-                if (ROOT / "presentations" / "built" / lid / "board.png").exists():
+                if (built / "board.png").exists():
                     links.append((lid, f"presentations/{lid}/board.png",
                                   f"Доска Excalidraw к занятию {lid}"))
+                if (built / "board.excalidraw").exists():
+                    links.append((lid, f"presentations/{lid}/board.excalidraw",
+                                  f"Исходник доски .excalidraw к занятию {lid}"))
             rows.append(
                 f'<tr><td>{lid}</td><td>{label}</td><td>{title}</td>'
                 f'<td>{lesson.get("hours", "")}</td>'
