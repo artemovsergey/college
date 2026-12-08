@@ -409,16 +409,10 @@ def check() -> int:
     return 1 if ERRORS else 0
 
 
-def status(as_json: bool = False) -> int:
-    plan = load("plan.yml")
-    sections = plan.get("sections") or []
-    if not sections:
-        print("STATUS: plan.yml пуст — этап 3 не начат")
-        return 0
-
+def collect_status_rows(plan: dict[str, Any], include_file: bool = False) -> list[dict[str, Any]]:
+    """Строки статуса занятий — общий источник для status и state."""
     umk = ROOT / "dist" / "umk" / "umk.md"
     umk_text = umk.read_text(encoding="utf-8", errors="ignore") if umk.exists() else ""
-    counts = {state: 0 for state in STATES}
     rows: list[dict[str, Any]] = []
     for _section, lesson in iter_lessons(plan):
         lid = str(lesson.get("id", ""))
@@ -427,17 +421,31 @@ def status(as_json: bool = False) -> int:
         exists = bool(file) and (ROOT / file).exists()
         planned = bool(lesson.get("planned", not exists))
         state, reason = lesson_state(lid, file, kind, planned, exists, umk_text)
-        counts[state] += 1
-        rows.append(
-            {
-                "id": lid,
-                "state": state,
-                "kind": kind,
-                "title": lesson.get("title", ""),
-                "rework": recheck_count(Path(file).stem) if exists else 0,
-                "reason": reason,
-            }
-        )
+        row: dict[str, Any] = {
+            "id": lid,
+            "state": state,
+            "kind": kind,
+            "title": lesson.get("title", ""),
+            "rework": recheck_count(Path(file).stem) if exists else 0,
+            "reason": reason,
+        }
+        if include_file:
+            row["file"] = file
+        rows.append(row)
+    return rows
+
+
+def status(as_json: bool = False) -> int:
+    plan = load("plan.yml")
+    sections = plan.get("sections") or []
+    if not sections:
+        print("STATUS: plan.yml пуст — этап 3 не начат")
+        return 0
+
+    rows = collect_status_rows(plan)
+    counts = {state: 0 for state in STATES}
+    for row in rows:
+        counts[row["state"]] += 1
 
     if as_json:
         print(json.dumps(rows, ensure_ascii=False, indent=2))
@@ -454,7 +462,7 @@ def status(as_json: bool = False) -> int:
         + ", ".join(f"{k}={v}" for k, v in counts.items() if v)
         + f"; всего={sum(counts.values())}"
     )
-    print(f"УМК: {'собран, dist/umk/umk.md' if umk_text else 'не собран'}")
+    print(f"УМК: {'собран, dist/umk/umk.md' if (ROOT / 'dist' / 'umk' / 'umk.md').exists() else 'не собран'}")
     problems = [r for r in rows if r["state"] in BLOCKING_STATES]
     if problems:
         print("ТРЕБУЕТ ВНИМАНИЯ:")
@@ -791,6 +799,293 @@ def target_done(target: Target) -> tuple[bool, str]:
         state, reason = lesson_state(target.key, file, target.kind, planned, exists, umk_text)
         return state in {"reviewed", "ready"}, f"{state} — {reason}"
     return False, "неизвестный этап"
+
+
+def stage_done(stage: int) -> bool:
+    """Закрыт ли этап по файлам курса — без учёта текущего прогона."""
+    if stage == 0:
+        return repo_ready()[0]
+    if stage == 1:
+        return stage1_ready()[0]
+    if stage == 2:
+        return stage2_ready()[0]
+    if stage == 3:
+        return stage3_ready()[0]
+    if stage == 4:
+        return bool(plan_lessons()) and stage3_ready()[0] and material_target() is None
+    if stage == 5:
+        return stage5_ready()[0]
+    if stage == 6:
+        return stage6_ready()[0]
+    return False
+
+
+def course_payload() -> dict[str, str]:
+    """Название курса из course.yaml; битый или пустой файл не роняет state."""
+    data = load("course.yaml")
+    info = data.get("course")
+    if not isinstance(info, dict):
+        info = data if isinstance(data, dict) else {}
+    return {
+        "slug": str(info.get("repo_slug") or info.get("slug") or ROOT.name),
+        "code": str(info.get("code") or ""),
+        "title": str(info.get("title") or ""),
+        "group": str(info.get("group") or ""),
+    }
+
+
+def stage_artifact_paths(stage: int, target: Target | None) -> list[str]:
+    static = {
+        0: ["course.yaml", "AGENTS.md", "syllabus/normative.yml"],
+        1: ["syllabus/rp.md", "syllabus/rp.yml"],
+        2: ["ktp.md", "ktp.yml"],
+        3: ["plan.yml", "docs/plan-review.md"],
+        5: ["dist/umk/umk.md"],
+        6: ["dist/site/index.html"],
+    }
+    if stage == 4:
+        return [target.object] if target is not None and target.object else []
+    return list(static.get(stage, []))
+
+
+def artifact_payloads(paths: list[str]) -> list[dict[str, Any]]:
+    payloads: list[dict[str, Any]] = []
+    for rel in paths:
+        path = ROOT / rel
+        exists = False
+        sha: str | None = None
+        updated: str | None = None
+        try:
+            if path.is_file():
+                exists = True
+                sha = file_sha(path)
+                updated = dt.datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds")
+        except OSError:
+            exists, sha, updated = False, None, None
+        payloads.append({"path": rel, "exists": exists, "sha": sha, "updated_at": updated})
+    return payloads
+
+
+def report_payload(path: Path | None) -> dict[str, Any] | None:
+    if path is None or not path.exists():
+        return None
+    head = read_frontmatter(path)
+    try:
+        rel = str(path.relative_to(ROOT))
+    except ValueError:
+        rel = str(path)
+    try:
+        rework = int(head.get("rework") or 0)
+    except (TypeError, ValueError):
+        rework = 0
+    return {
+        "path": rel,
+        "verdict": str(head.get("verdict") or ""),
+        "reviewer": str(head.get("reviewer") or ""),
+        "object_sha": str(head.get("object_sha") or ""),
+        "rework": rework,
+        "return_to": str(head.get("return_to") or ""),
+    }
+
+
+def latest_stage_report(stem: str) -> Path | None:
+    reports = find_reports(stem)
+    return reports[-1] if reports else None
+
+
+def latest_lesson_report() -> Path | None:
+    reports: list[Path] = []
+    for _section, lesson in iter_lessons(load("plan.yml")):
+        file = str(lesson.get("file", "") or "")
+        if file:
+            reports.extend(find_reports(Path(file).stem))
+    if not reports:
+        return None
+    return max(reports, key=lambda path: path.stat().st_mtime)
+
+
+def stage_report_path(stage: int, target: Target | None) -> Path | None:
+    if stage == 1:
+        return latest_stage_report("rp")
+    if stage == 2:
+        return latest_stage_report("ktp")
+    if stage == 3:
+        plan_review = ROOT / "docs" / "plan-review.md"
+        return plan_review if plan_review.exists() else None
+    if stage == 4:
+        report = latest_report(target) if target is not None else None
+        return report or latest_lesson_report()
+    if stage == 5:
+        return latest_stage_report("umk")
+    return None
+
+
+def target_payload(target: Target | None, attempts: int = 0) -> dict[str, Any] | None:
+    if target is None:
+        return None
+    rework = 0
+    if target.stage == 4 and target.object:
+        rework = recheck_count(Path(target.object).stem)
+    return {
+        "stage": target.stage,
+        "key": target.key,
+        "title": target.title,
+        "reason": target.reason,
+        "agent": target.agent,
+        "skill": target.skill,
+        "object": target.object,
+        "kind": target.kind,
+        "rubric": target.rubric,
+        "gates": list(target.gates),
+        "review": target.review,
+        "student": target.student,
+        "return_to": report_return_to(target),
+        "rework": rework,
+        "attempts": attempts,
+    }
+
+
+def lessons_payload(plan: dict[str, Any]) -> list[dict[str, Any]]:
+    return collect_status_rows(plan, include_file=True)
+
+
+def lessons_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    by_state: dict[str, int] = {}
+    for row in rows:
+        state = str(row.get("state", ""))
+        by_state[state] = by_state.get(state, 0) + 1
+    return {
+        "total": len(rows),
+        "reviewed": sum(1 for row in rows if row.get("state") in {"reviewed", "ready"}),
+        "blocking": sum(1 for row in rows if row.get("state") in BLOCKING_STATES),
+        "by_state": by_state,
+    }
+
+
+def stage_status(
+    stage: int,
+    current: Target | None,
+    run: dict[str, Any] | None = None,
+    blocked: dict[str, Any] | None = None,
+    failed: bool = False,
+) -> str:
+    if blocked and blocked.get("active") and blocked.get("stage") == stage:
+        return "blocked"
+    running = bool(run and run.get("active") and run.get("stage") == stage)
+    done = stage_done(stage)
+    if running:
+        return "running"
+    if done:
+        return "done"
+    if failed:
+        return "failed"
+    if current is not None and current.stage == stage:
+        return "current"
+    return "pending"
+
+
+def stage_payloads(
+    current: Target | None,
+    rows: list[dict[str, Any]],
+    run: dict[str, Any] | None = None,
+    blocked: dict[str, Any] | None = None,
+    failed_stages: set[int] | None = None,
+) -> list[dict[str, Any]]:
+    plan = load("plan.yml")
+    failed_stages = failed_stages or set()
+    stages: list[dict[str, Any]] = []
+    for stage in range(7):
+        target: Target | None = None
+        if stage == 4 and current is not None and current.stage == 4:
+            target = current
+        elif stage != 4:
+            try:
+                target = target_for_stage(stage)
+            except ValueError:
+                target = None
+        status = stage_status(stage, current, run, blocked, stage in failed_stages)
+        reason = ""
+        if status in {"current", "running", "failed"} and target is not None:
+            reason = target.reason
+        if status == "blocked" and blocked is not None:
+            reason = str(blocked.get("reason") or reason)
+        stages.append(
+            {
+                "stage": stage,
+                "key": STAGE_KEYS.get(stage, "materials" if stage == 4 else ""),
+                "title": STAGE_TITLES[stage],
+                "status": status,
+                "reason": reason,
+                "agent": target.agent if target is not None else "",
+                "skill": target.skill if target is not None else "",
+                "gates": [
+                    {
+                        "command": command,
+                        "status": "unknown",
+                        "code": None,
+                        "at": None,
+                        "duration_s": None,
+                    }
+                    for command in (target.gates if target is not None else [])
+                ],
+                "artifacts": artifact_payloads(stage_artifact_paths(stage, target)),
+                "report": report_payload(stage_report_path(stage, target)),
+                "lessons": lessons_payload(plan) if stage == 4 else None,
+            }
+        )
+    return stages
+
+
+def state_snapshot() -> dict[str, Any]:
+    """Машиночитаемое состояние пайплайна этапов 0–6."""
+    plan = load("plan.yml")
+    rows = collect_status_rows(plan)
+    current = locate_target()
+    blocked = {
+        "active": False,
+        "since": None,
+        "stage": None,
+        "key": None,
+        "object": None,
+        "attempts": 0,
+        "reason": None,
+        "return_to": None,
+    }
+    stages = stage_payloads(current, rows, None, blocked)
+    return {
+        "schema": 1,
+        "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
+        "root": str(ROOT),
+        "course": course_payload(),
+        "stages_total": 7,
+        "stages_done": sum(1 for stage in stages if stage["status"] == "done"),
+        "current": target_payload(current),
+        "stages": stages,
+        "lessons_summary": lessons_summary(rows),
+        "run": None,
+        "blocked": blocked,
+        "history": {"attempts": []},
+    }
+
+
+def state_command(as_json: bool = False) -> int:
+    snapshot = state_snapshot()
+    for message in ERRORS:
+        print(f"ERROR: {message}", file=sys.stderr)
+    if as_json:
+        print(json.dumps(snapshot, ensure_ascii=False, indent=2))
+        return 0
+    current = snapshot["current"]
+    if current is None:
+        print("STATE: все этапы пройдены")
+    else:
+        print(f"STATE: этап {current['stage']} — {STAGE_TITLES[current['stage']]}")
+    print(f"Пройдено: {snapshot['stages_done']} из {snapshot['stages_total']}")
+    if current is not None:
+        print(f"Текущий: {current['key']} — {current['title']}")
+    print("Прогон: нет")
+    print("Блокировка: нет")
+    return 0
 
 
 def latest_report(target: Target) -> Path | None:
@@ -1380,10 +1675,11 @@ def main() -> int:
     unknown = set(opts) - known
     usage = (
         "usage: python3 scripts/pipeline.py "
-        "check|status|audit|next|run|sha [опции]\n"
+        "check|status|audit|next|run|state|sha [опции]\n"
         "  next [--apply]\n"
         "  status [--json]\n"
         "  audit [--no-strict]\n"
+        "  state [--json]\n"
         "  sha <файл>\n"
         "  run [--yes] [--once] [--dry-run] [--stage 0..6] [--lesson <id>]\n"
         "      [--max-attempts 3] [--max-steps 60] [--timeout 3600]\n"
@@ -1411,6 +1707,8 @@ def main() -> int:
         return check()
     if command == "status":
         return status(as_json="--json" in opts)
+    if command == "state":
+        return state_command(as_json="--json" in opts)
     if command == "audit":
         return audit(strict="--no-strict" not in opts)
     if command == "next":

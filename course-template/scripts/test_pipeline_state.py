@@ -279,6 +279,84 @@ class PipelineStateTest(unittest.TestCase):
         result = self.repo.run("audit")
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_state_json_without_plan_is_valid(self) -> None:
+        repo = Repo()
+        self.addCleanup(repo.cleanup)
+        (repo.root / "plan.yml").unlink()
+        result = repo.run("state", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["schema"], 1)
+        self.assertEqual(data["stages_total"], 7)
+        self.assertEqual(data["stages_done"], 0)
+        self.assertEqual(data["current"]["stage"], 0)
+        self.assertEqual(data["current"]["key"], "repo")
+        self.assertEqual([stage["stage"] for stage in data["stages"]], list(range(7)))
+
+    def test_state_matches_next_target(self) -> None:
+        nxt = self.repo.run("next")
+        data = json.loads(self.repo.run("state", "--json").stdout)
+        self.assertIn("Следующий шаг: этап 4", nxt.stdout)
+        self.assertEqual(data["current"]["stage"], 4)
+        self.assertEqual(data["current"]["key"], "1-l1")
+        self.assertEqual(data["current"]["agent"], "lecturer-agent")
+        self.assertEqual(data["current"]["skill"], "write-deep-lecture")
+
+    def test_state_lessons_and_stage_statuses(self) -> None:
+        (self.repo.root / "course" / "chapter-01" / "practice-01.md").unlink()
+        data = json.loads(self.repo.run("state", "--json").stdout)
+        self.assertEqual(data["stages"][3]["status"], "done")
+        self.assertEqual(data["stages"][4]["status"], "current")
+        self.assertEqual(data["stages"][5]["status"], "pending")
+        self.assertEqual(data["lessons_summary"]["total"], 2)
+        self.assertEqual(data["lessons_summary"]["by_state"]["draft"], 1)
+        self.assertEqual(data["lessons_summary"]["by_state"]["planned"], 1)
+        self.assertEqual(len(data["stages"][4]["lessons"]), 2)
+        self.assertEqual(data["stages"][4]["lessons"][0]["file"], "course/chapter-01/lecture-01.md")
+
+    def test_state_artifacts_report_and_rework(self) -> None:
+        self.repo.write(
+            "docs/lecture-01-review-1.md",
+            report(
+                "после исправлений",
+                "course/chapter-01/lecture-01.md",
+                sha(LESSON),
+                return_to="1-l1",
+            ),
+        )
+        data = json.loads(self.repo.run("state", "--json").stdout)
+        stage3 = data["stages"][3]
+        self.assertTrue(any(a["path"] == "plan.yml" and a["exists"] for a in stage3["artifacts"]))
+        self.assertTrue(
+            any(a["path"] == "docs/plan-review.md" and a["exists"] for a in stage3["artifacts"])
+        )
+        stage4 = data["stages"][4]
+        self.assertEqual(stage4["report"]["path"], "docs/lecture-01-review-1.md")
+        self.assertEqual(stage4["report"]["verdict"], "после исправлений")
+        self.assertEqual(stage4["report"]["return_to"], "1-l1")
+        stage5 = data["stages"][5]
+        self.assertTrue(
+            any(a["path"] == "dist/umk/umk.md" and not a["exists"] for a in stage5["artifacts"])
+        )
+
+    def test_state_is_read_only(self) -> None:
+        def snapshot() -> list[str]:
+            return sorted(str(path.relative_to(self.repo.root)) for path in self.repo.root.rglob("*"))
+
+        before = snapshot()
+        result = self.repo.run("state", "--json")
+        after = snapshot()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(before, after)
+
+    def test_state_tolerates_broken_course_yaml(self) -> None:
+        self.repo.write("course.yaml", "code: [unclosed\n")
+        result = self.repo.run("state", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["course"]["code"], "")
+        self.assertEqual(data["course"]["slug"], self.repo.root.name)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
