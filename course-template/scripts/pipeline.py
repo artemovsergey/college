@@ -99,6 +99,10 @@ KIND_AGENTS = {
     "lab": ("practitioner-agent", "write-guided-practice"),
     "presentation": ("presenter-agent", "build-presentation"),
 }
+PRESENTATION_BUILDERS = (
+    ("presentation-html-agent", "build-presentation-html"),
+    ("presentation-board-agent", "build-presentation-board"),
+)
 # Команда запуска агента. Меняется флагом --agent-cmd, чтобы тесты и
 # другие оболочки не зависели от opencode.
 AGENT_CMD = "opencode"
@@ -124,6 +128,7 @@ class Target:
     gates: list[str] = field(default_factory=list)
     review: bool = False
     student: bool = False
+    builders: list[tuple[str, str]] = field(default_factory=list)
 
 
 def load(path: str) -> dict[str, Any]:
@@ -671,6 +676,60 @@ def target_for_stage(stage: int) -> Target:
     raise ValueError(f"неизвестный этап {stage}")
 
 
+def presentation_built_ok(lid: str) -> bool:
+    """Собраны ли обе формы презентации: HTML/PDF и доска Excalidraw."""
+    base = ROOT / "presentations" / "built" / lid
+    return all(
+        (base / name).exists()
+        for name in ("index.html", "course.pdf", "board.excalidraw", "board.png")
+    )
+
+
+def presentation_state(lid: str, rel: str) -> tuple[str, str]:
+    path = ROOT / rel
+    exists = path.exists()
+    umk = ROOT / "dist" / "umk" / "umk.md"
+    umk_text = umk.read_text(encoding="utf-8", errors="ignore") if umk.exists() else ""
+    return lesson_state(
+        lid, rel, "presentation", not exists, exists, umk_text
+    )
+
+
+def presentation_target_for_lesson(lesson: dict[str, Any]) -> Target | None:
+    """Презентация к лекции: сценарий, HTML/PDF, доска и проверка методиста."""
+    if str(lesson.get("kind", "")) != "lecture":
+        return None
+    rel = str(lesson.get("presentation", "") or "")
+    if not rel:
+        return None
+    lid = str(lesson.get("id", ""))
+    state, reason = presentation_state(lid, rel)
+    if state in {"reviewed", "ready"} and presentation_built_ok(lid):
+        return None
+    agent, skill = KIND_AGENTS["presentation"]
+    if state in {"reviewed", "ready"}:
+        agent = ""
+        skill = ""
+    return Target(
+        4,
+        f"{lid}-presentation",
+        f"{lid} — презентация",
+        f"{state} — {reason}",
+        agent=agent,
+        skill=skill,
+        object=rel,
+        report_stem=Path(rel).stem,
+        rubric=KIND_RUBRICS["presentation"],
+        kind="presentation",
+        gates=[
+            "python3 scripts/check_materials.py .",
+            f"python3 scripts/check_presentation_visual.py presentations/built/{lid}",
+        ],
+        review=True,
+        builders=list(PRESENTATION_BUILDERS),
+    )
+
+
 def target_for_lesson(lesson: dict[str, Any], state: str, reason: str) -> Target:
     lid = str(lesson.get("id", ""))
     kind = str(lesson.get("kind", ""))
@@ -731,6 +790,10 @@ def material_target(lesson_filter: str | None = None) -> Target | None:
         exists = bool(file) and (ROOT / file).exists()
         planned = bool(lesson.get("planned", not exists))
         state, reason = lesson_state(lid, file, str(lesson.get("kind", "")), planned, exists, umk_text)
+        if state in {"reviewed", "ready"}:
+            presentation = presentation_target_for_lesson(lesson)
+            if presentation is not None:
+                return presentation
         if lesson_filter or state not in {"reviewed", "ready"}:
             return target_for_lesson(lesson, state, reason)
     return None
@@ -789,6 +852,15 @@ def target_done(target: Target) -> tuple[bool, str]:
     if target.stage == 5:
         return stage5_ready()
     if target.stage == 4:
+        if target.kind == "presentation":
+            lid = target.key.removesuffix("-presentation")
+            state, reason = presentation_state(lid, target.object)
+            built = presentation_built_ok(lid)
+            if state in {"reviewed", "ready"} and built:
+                return True, f"{state} — презентация собрана"
+            if state in {"reviewed", "ready"}:
+                return False, f"{state} — не хватает собранных форматов"
+            return False, f"{state} — {reason}"
         lesson = lesson_by_id(target.key)
         if lesson is None:
             return False, "занятие исчезло из plan.yml"
@@ -914,8 +986,9 @@ def stage_report_path(stage: int, target: Target | None) -> Path | None:
         plan_review = ROOT / "docs" / "plan-review.md"
         return plan_review if plan_review.exists() else None
     if stage == 4:
-        report = latest_report(target) if target is not None else None
-        return report or latest_lesson_report()
+        if target is not None:
+            return latest_report(target)
+        return latest_lesson_report()
     if stage == 5:
         return latest_stage_report("umk")
     return None
@@ -1427,6 +1500,8 @@ def print_target(target: Target) -> None:
         print(f"Причина: {target.reason}")
     if target.agent:
         print(f"Агент: {target.agent}, скилл: {target.skill}")
+    if target.builders:
+        print("Сборщики: " + ", ".join(agent for agent, _ in target.builders))
     if target.student:
         print("Дополнительно: student-agent проходит практику по тексту")
     if target.gates:
@@ -1635,6 +1710,21 @@ def agent_prompt(target: Target, attempt: int) -> str:
     return "\n".join(lines)
 
 
+def builder_prompt(target: Target, agent: str, skill: str) -> str:
+    lid = target.key.removesuffix("-presentation")
+    kind = "HTML-колоду и PDF" if "html" in agent else "доску Excalidraw"
+    return "\n".join(
+        [
+            f"Работай в корне репозитория `{ROOT}`.",
+            f"Собери {kind} по презентации `{target.object}`.",
+            f"Используй скилл `{skill}`.",
+            f"Результат положи в `presentations/built/{lid}/`.",
+            "Не меняй лекцию, presentation-файл и plan.yml.",
+            "Не запускай методиста и не подменяй его отчёт своим.",
+        ]
+    )
+
+
 def student_prompt(target: Target) -> str:
     return "\n".join(
         [
@@ -1827,6 +1917,42 @@ def _run_loop(
                 if once:
                     return 1
                 continue
+
+        builder_failed = False
+        for builder, builder_skill in target.builders:
+            write_run_state(
+                phase="agent",
+                stage=target.stage,
+                key=key,
+                attempt=attempt,
+                max_attempts=max_attempts,
+                agent=builder,
+                skill=builder_skill,
+            )
+            code, output, duration = run_agent(
+                builder, builder_prompt(target, builder, builder_skill), timeout
+            )
+            journal(
+                {
+                    "event": "agent",
+                    "target": key,
+                    "stage": target.stage,
+                    "attempt": attempt,
+                    "agent": builder,
+                    "skill": builder_skill,
+                    "code": code,
+                    "duration_s": duration,
+                }
+            )
+            if code != 0:
+                last_reason = f"сборщик {builder} завершился с кодом {code}"
+                write_feedback(target, attempt, last_reason, output)
+                builder_failed = True
+                break
+        if builder_failed:
+            if once:
+                return 1
+            continue
 
         def on_gate(index: int, total: int, gate: str) -> None:
             write_run_state(

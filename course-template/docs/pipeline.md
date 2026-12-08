@@ -38,6 +38,28 @@ DOCX, PDF, PPTX, сайт и LMS JSON — производные артефак�
 Собранные файлы коммитятся, чтобы результат можно было открыть с GitHub
 без локальной сборки; промежуточные каталоги сборки — нет.
 
+## Модели агентов
+
+Сейчас все агенты запускаются на одной бесплатной тестовой модели
+`opencode-go/deepseek-v4.1-flash`; модель явно записана в каждом
+`.opencode/agents/*.md`.
+
+| Агент | Роль | Модель |
+|---|---|---|
+| `course-architect-agent` | репозиторий, РП, КТП | `opencode-go/deepseek-v4.1-flash` |
+| `course-planner-agent` | `plan.yml`, README | `opencode-go/deepseek-v4.1-flash` |
+| `lecturer-agent` | лекции | `opencode-go/deepseek-v4.1-flash` |
+| `practitioner-agent` | практики и самостоятельные | `opencode-go/deepseek-v4.1-flash` |
+| `presenter-agent` | сценарий презентации | `opencode-go/deepseek-v4.1-flash` |
+| `presentation-html-agent` | HTML/PDF-колода | `opencode-go/deepseek-v4.1-flash` |
+| `presentation-board-agent` | доска Excalidraw | `opencode-go/deepseek-v4.1-flash` |
+| `student-agent` | слепой прогон практики | `opencode-go/deepseek-v4.1-flash` |
+| `methodist-agent` | независимая проверка | `opencode-go/deepseek-v4.1-flash` |
+| `umk-agent` | сборка УМК | `opencode-go/deepseek-v4.1-flash` |
+
+Профили для будущего разделения лежат в `.agents/model-profiles.yml`; пока
+распределение не меняется.
+
 ## Входной контроль перед этапом 1
 
 Перед разработкой РП запускается `scripts/preflight.py`: он отвечает на вопрос
@@ -255,6 +277,8 @@ python3 scripts/pipeline.py sha course/chapter-01/lecture-01.md
   доска кладёт в `presentations/built/<id>/` файлы `board.excalidraw`,
   `board.png` и `board.url`. Для студента публикуются PDF и доска; HTML-колода
   остаётся экспериментальной и в README и на сайте курса не рекламируется.
+  Для растеризации схем в доске нужен `rsvg-convert` (`librsvg2-bin`); без него
+  SVG встраивается как есть с предупреждением.
 - Ворота `scripts/exec_examples.py`: команды из блоков `text` исполняются в
   эталонном сценарии `assets/exec/<id>/`, вывод сверяется с написанным; блоки
   `csharp` ищутся в эталоне. Придуманный вывод и дрейф кода — ошибка.

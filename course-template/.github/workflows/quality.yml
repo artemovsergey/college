@@ -21,6 +21,8 @@ jobs:
           python scripts/test_pipeline_state.py
           python scripts/test_docs_drift.py
           python scripts/test_check_materials.py
+          python scripts/test_exec_examples.py
+          python scripts/test_presentation_visual.py
       # Один стандарт — одно место: копия рубрики в агенте или разошедшийся
       # конфиг ловятся здесь, а не на четвёртой неделе работы.
       - name: Rules stay single-sourced
@@ -113,21 +115,17 @@ jobs:
           fi
 
   # Визуальная проверка HTML-колоды в браузере: другой шрифт, другой перенос.
-  # Мягкий старт: пока не установлен Chromium, шаг пропускается и не красит
-  # сборку. Когда проверка станет обязательной — убрать continue-on-error.
   presentation-visual:
     runs-on: ubuntu-latest
-    continue-on-error: true
-    # Установка Chromium занимает минуты, а собранных HTML-презентаций пока нет:
-    # гоняем вручную или по метке [visual] в сообщении коммита.
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[visual]')
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install Playwright
+      - name: Install Playwright and poppler
         run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
           pip install playwright
           python -m playwright install --with-deps chromium
       - name: Visual check of built presentations

@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -185,7 +186,60 @@ def measure(entry: Path) -> list[dict]:
     return slides
 
 
-def render_report(entry: Path, slides: list[dict]) -> tuple[str, int, int]:
+def normalize_text(value: str) -> str:
+    return " ".join(re.findall(r"[0-9A-Za-zА-Яа-яЁё]+", value or "")).lower()
+
+
+def pdf_text_problems(pages: list[str], slides: list[dict]) -> list[str]:
+    """Сверяет страницы PDF с заголовками слайдов: пустая страница — ошибка."""
+    problems: list[str] = []
+    if len(pages) != len(slides):
+        problems.append(
+            f"PDF: страниц {len(pages)}, слайдов {len(slides)} — число не совпадает"
+        )
+    for slide, page in zip(slides, pages):
+        index = slide.get("index", "?")
+        if not normalize_text(page):
+            problems.append(f"PDF, слайд {index}: страница пустая")
+            continue
+        title = normalize_text(str(slide.get("title") or ""))
+        page_text = normalize_text(page)
+        if title and title not in page_text:
+            # В PDF заголовок может быть разбит колонками схемы: проверяем,
+            # что все значимые слова заголовка на странице есть.
+            words = [word for word in title.split() if len(word) >= 3]
+            missing = [word for word in words if word not in page_text]
+            if missing:
+                problems.append(
+                    f"PDF, слайд {index}: потерян заголовок «{slide.get('title')}»"
+                )
+    return problems
+
+
+def check_pdf(entry: Path, slides: list[dict]) -> list[str]:
+    pdf = entry.parent / "course.pdf"
+    if not pdf.exists():
+        return [f"нет PDF: {pdf.name} — печать не выполнялась"]
+    tool = shutil.which("pdftotext")
+    if not tool:
+        return ["нет pdftotext (poppler-utils) — PDF не с чем сверить"]
+    result = subprocess.run(
+        [tool, "-layout", str(pdf), "-"],
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode != 0:
+        return [f"pdftotext не прочитал {pdf.name}: {result.stderr.strip()[:200]}"]
+    pages = result.stdout.split("\f")
+    if pages and not pages[-1].strip():
+        pages.pop()
+    return pdf_text_problems(pages, slides)
+
+
+def render_report(
+    entry: Path, slides: list[dict], pdf_issues: list[str] | None = None
+) -> tuple[str, int, int]:
+    pdf_issues = pdf_issues or []
     lines = [
         f"# Визуальная проверка презентации: {entry.parent.name}",
         "",
@@ -220,11 +274,21 @@ def render_report(entry: Path, slides: list[dict]) -> tuple[str, int, int]:
         )
     lines += [
         "",
+        "## PDF",
+        "",
+    ]
+    if pdf_issues:
+        errors += len(pdf_issues)
+        lines.extend(f"- {issue}" for issue in pdf_issues)
+    else:
+        lines.append("Страницы PDF совпадают со слайдами, заголовки на месте.")
+    lines += [
+        "",
         "## Итог",
         "",
         f"Ошибок: {errors}, предупреждений: {warnings}.",
         "",
-        "Ошибка — переполнение слайда или контраст ниже 3:1: на проекторе это видно.",
+        "Ошибка — переполнение слайда, контраст ниже 3:1 или потеря текста в PDF.",
         "Предупреждение — мелкий кегль или контраст ниже 4.5:1: решает преподаватель.",
     ]
     return "\n".join(lines) + "\n", errors, warnings
@@ -257,7 +321,8 @@ def main() -> int:
         print(json.dumps(slides, ensure_ascii=False, indent=2))
         return 0
 
-    report, errors, warnings = render_report(entry, slides)
+    pdf_issues = check_pdf(entry, slides)
+    report, errors, warnings = render_report(entry, slides, pdf_issues)
     report_path = Path(args.report) if args.report else ROOT / "docs" / f"presentation-{entry.parent.name}-visual.md"
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(report, encoding="utf-8")

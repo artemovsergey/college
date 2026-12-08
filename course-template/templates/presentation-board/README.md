@@ -29,6 +29,13 @@ python3 scripts/build_board.py \
 Файлы лежат в `presentations/built/<lesson-id>/`, чтобы попасть на GitHub
 Pages вместе с HTML-колодой.
 
+## Зависимости
+
+Для растеризации SVG в PNG нужен `rsvg-convert` из пакета `librsvg2-bin`:
+`sudo apt-get install librsvg2-bin` (Debian/Ubuntu). Без него генератор не
+падает: встраивает SVG как есть и предупреждает, но PNG-схемы в доске могут
+отображаться по-разному в разных просмотрщиках.
+
 ## Границы
 
 - Доска не придумывает тезисы: источник — `presentation-NN.md`.

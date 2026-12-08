@@ -169,6 +169,7 @@ def readme_text(plan: dict, meta: dict) -> str:
         "- [Рабочая программа](syllabus/rp.md)",
         "- [Календарно-тематический план](syllabus/ktp.md)",
         "- [Как устроен курс и пайплайн](docs/pipeline.md)",
+        "- Все агенты пайплайна работают на `opencode-go/deepseek-v4.1-flash`",
         "",
     ])
     return "\n".join(lines)
