@@ -583,7 +583,7 @@ def check_presentation(where: str, root: Path, source: Path, body: str, report: 
         if count >= 3:
             report.error(where, f'пункт повторяется {count} раза на разных слайдах: «{text[:60]}…»')
 
-    built = source.parent.parent / 'built'
+    built = root / 'presentations' / 'built'
     lesson_dir = built / where
     if lesson_dir.exists():
         if not (lesson_dir / 'index.html').exists():

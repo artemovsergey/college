@@ -1,6 +1,6 @@
 import React from 'react';
 import { Deck } from '@revealjs/react';
-import 'reveal.js/reveal.css';
+import 'reveal.js/dist/reveal.css';
 import './theme.css';
 import {
   TitleSlide,
