@@ -52,7 +52,7 @@ applies_to: course/**/practice-*.md, course/**/selfwork-*.md
 
 ## Обязательный прогон
 
-Без отчёта `docs/student-run-<id>.md` с вердиктом «прошёл» практика не может
+Без отчёта `docs/student-run-<id>.md` с вердиктом «да» практика не может
 получить `да`: методист судит по прогону, а не по тексту. Требование к отчёту —
 frontmatter с `object`, `object_sha`, `verdict`.
 
