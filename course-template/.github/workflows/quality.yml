@@ -23,6 +23,8 @@ jobs:
           python scripts/test_check_materials.py
           python scripts/test_exec_examples.py
           python scripts/test_presentation_visual.py
+      - name: Agents have explicit model
+        run: python scripts/check_agents.py --expect opencode-go/deepseek-v4.1-flash
       # Один стандарт — одно место: копия рубрики в агенте или разошедшийся
       # конфиг ловятся здесь, а не на четвёртой неделе работы.
       - name: Rules stay single-sourced

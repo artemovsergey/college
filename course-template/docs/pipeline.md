@@ -58,7 +58,9 @@ DOCX, PDF, PPTX, сайт и LMS JSON — производные артефак�
 | `umk-agent` | сборка УМК | `opencode-go/deepseek-v4.1-flash` |
 
 Профили для будущего разделения лежат в `.agents/model-profiles.yml`; пока
-распределение не меняется.
+распределение не меняется. Проверка явных моделей —
+`python3 scripts/check_agents.py --expect opencode-go/deepseek-v4.1-flash`;
+она же запускается в CI.
 
 ## Входной контроль перед этапом 1
 
