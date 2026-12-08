@@ -76,8 +76,8 @@ DOCX, PDF, PPTX, сайт и LMS JSON — производные артефак�
 | 0. Репозиторий | `course-architect-agent` / `init-course-repository` | код специальности, МДК, часы, шаблон | репозиторий, `course.yaml`, `AGENTS.md`, `syllabus/`, заготовка CI | `scripts/check_repo.py`: структура, `course.yaml` без заглушек, часы сходятся, нет секретов, в нормативке есть ФГОС и учебный план |
 | 1. РП | `course-architect-agent` / `create-rp` | нормативка, шаблон РП, часы, компетенции | `rp.yml`, `rp.md`, `rp.docx`, `normative.yml`, матрица | часы, ПК/ОК, разделы шаблона, нет `{{ }}`/`TODO`, методист «РП/КТП» |
 | 2. КТП | `course-architect-agent` / `create-ktp` | утверждённая РП, семестр, группа, шаблон КТП | `ktp.yml`, `ktp.md`, `ktp.docx`, заготовки | часы семестра, практика после лекции, нет раздела без практики, методист |
-| 3. План | `course-planner-agent` / `build-course-plan` | `course.yaml`, `ktp.yml`, заготовки, outcomes | `plan.yml`, `docs/plan-review.md` | `build_plan.py --check` без E, расхождения с КТП объяснены |
-| 4. Материалы | `lecturer-agent`, `practitioner-agent`, `presenter-agent` | занятие из `plan.yml`, лекция-пререквизит | `course/**/*.md`, `solutions/practice-NN/`, `presentations/...` | `check_materials.py`, `exec_examples.py`, тесты эталона зелёные, методист по рубрике со шкалой, для практики — прогон `student-agent` |
+| 3. План | `course-planner-agent` / `build-course-plan` | `course.yaml`, `ktp.yml`, заготовки, outcomes | `plan.yml`, `README.md`, `docs/plan-review.md` | `build_plan.py --check` без E, расхождения с КТП объяснены, `build_readme.py --check` зелёный |
+| 4. Материалы | `lecturer-agent`, `practitioner-agent`, `presenter-agent`, `presentation-html-agent`, `presentation-board-agent` | занятие из `plan.yml`, лекция-пререквизит | `course/**/*.md`, `solutions/practice-NN/`, `presentations/...` | `check_materials.py`, `exec_examples.py`, тесты эталона зелёные, методист по рубрике со шкалой, для практики — прогон `student-agent` |
 | 5. УМК | `umk-agent` / `assemble-umk` | материалы, `plan.yml`, `ktp.yml`, `rp.md`, `ktp.md`, `templates/titlepage.md` | `dist/umk/umk.md`, `umk.docx`, приложения | `scripts/build_umk.py` без ERROR, титул заполнен, состав выпуска перечислен, методист «оформление» |
 | 6. Публикация | CI / вручную | `dist/`, материалы Markdown | `dist/site/` (страницы курса), `dist/pdf/*.pdf`, `dist/umk/umk.pdf`, `dist/presentations/*.pptx`, `*.pdf` | `scripts/build_site.py` собирает сайт, `scripts/check_links.py` не находит битых ссылок, PPTX проходит `check_presentation_layout.py` |
 
@@ -249,6 +249,11 @@ python3 scripts/pipeline.py sha course/chapter-01/lecture-01.md
   план, резюме и вопросы; заголовок-утверждение, ≤6 пунктов и 70 слов, код
   ≤12 строк, заметки на каждом слайде, тема из `templates/presentation/`. Визуал — там,
   где он объясняет связь; квоты нет, но схемы лекции в презентацию попадают.
+- Два формата презентации: HTML-колода (`build-presentation-html`,
+  `templates/presentation/`) и доска Excalidraw (`build-presentation-board`,
+  `scripts/build_board.py`). Оба собираются из одного `presentation-NN.md`;
+  доска кладёт в `presentations/built/<id>/` файлы `board.excalidraw`,
+  `board.png` и `board.url`.
 - Ворота `scripts/exec_examples.py`: команды из блоков `text` исполняются в
   эталонном сценарии `assets/exec/<id>/`, вывод сверяется с написанным; блоки
   `csharp` ищутся в эталоне. Придуманный вывод и дрейф кода — ошибка.

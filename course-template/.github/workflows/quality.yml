@@ -44,6 +44,7 @@ jobs:
             # Строгий аудит (`pipeline.py audit`) — ворота перед публикацией.
             python scripts/pipeline.py audit --no-strict
             python scripts/check_materials.py .
+            python scripts/build_readme.py --check
           else
             echo "plan.yml пуст — проверка курса пропущена"
           fi
@@ -105,7 +106,11 @@ jobs:
       - name: Check presentation layout
         run: |
           pip install python-pptx
-          python scripts/check_presentation_layout.py dist
+          if [ -d dist ]; then
+            python scripts/check_presentation_layout.py dist
+          else
+            echo "dist нет — PPTX-презентации не собираются этим репозиторием"
+          fi
 
   # Визуальная проверка HTML-колоды в браузере: другой шрифт, другой перенос.
   # Мягкий старт: пока не установлен Chromium, шаг пропускается и не красит

@@ -74,7 +74,7 @@ HEADER = """\
   <a class="brand" href="{root}index.html">{code} · {title}</a>
   <nav>
     <a href="{root}index.html">План</a>
-    <a href="{root}umk.html">УМК</a>
+    {umk_link}
   </nav>
 </header>
 """
@@ -107,8 +107,9 @@ PAGE = """\
 
 ASSET_MAP = {
     "../../course/chapter-01/assets/": "chapter-01/assets/",
-    "../../presentations/chapter-01/assets/": "chapter-01/presentation-assets/",
 }
+
+MD_HREF = re.compile(r'(href=")(?!https?://|#|mailto:)([^"]+?)\.md(#[^"]*)?"')
 
 
 def load(rel: str) -> dict:
@@ -158,11 +159,36 @@ def copy_assets() -> int:
     return copied
 
 
+def copy_built_presentations() -> int:
+    """Кладёт собранные React-презентации рядом с сайтом.
+
+    Приложение использует относительные `./assets/...`, поэтому его можно
+    открыть и на GitHub Pages по адресу /presentations/<lesson-id>/.
+    """
+    source = ROOT / "presentations" / "built"
+    if not source.exists():
+        return 0
+    copied = 0
+    for deck in sorted(path for path in source.iterdir() if path.is_dir()):
+        if not (deck / "index.html").exists():
+            continue
+        target = SITE / "presentations" / deck.name
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(deck, target)
+        copied += len(list(target.rglob("*")))
+    return copied
+
+
 def write_page(rel: str, title: str, body: str, meta: dict, root: str) -> None:
+    umk_link = ""
+    if (ROOT / "dist" / "umk" / "umk.md").exists():
+        umk_link = f'<a href="{root}umk.html">УМК</a>'
     page = PAGE.format(
         title=title,
         root=root,
-        header=HEADER.format(root=root, code=meta.get("code", ""), title=meta.get("title", "")),
+        header=HEADER.format(root=root, code=meta.get("code", ""),
+                             title=meta.get("title", ""), umk_link=umk_link),
         body=body,
         footer=FOOTER.format(group=meta.get("group", ""), year=meta.get("year", "")),
     )
@@ -199,11 +225,18 @@ def index_page(plan: dict, meta: dict) -> str:
                 stem = Path(file).stem
                 title = f'<a href="chapter-01/{stem}.html">{lessons_title(lesson)}</a>'
                 links.append((lid, f"chapter-01/{stem}.html", lessons_title(lesson)))
+                built_deck = ROOT / "presentations" / "built" / lid / "index.html"
                 deck = str(lesson.get("presentation") or "")
-                if deck and (ROOT / deck).exists():
+                if built_deck.exists():
+                    links.append((lid, f"presentations/{lid}/index.html",
+                                  f"Презентация (HTML) к занятию {lid}"))
+                elif deck and (ROOT / deck).exists():
                     deck_stem = Path(deck).stem
                     links.append((lid, f"chapter-01/{deck_stem}.html",
                                   f"Презентация к занятию {lid}"))
+                if (ROOT / "presentations" / "built" / lid / "board.png").exists():
+                    links.append((lid, f"presentations/{lid}/board.png",
+                                  f"Доска Excalidraw к занятию {lid}"))
             rows.append(
                 f'<tr><td>{lid}</td><td>{label}</td><td>{title}</td>'
                 f'<td>{lesson.get("hours", "")}</td>'
@@ -247,6 +280,12 @@ def lessons_title(lesson: dict) -> str:
 def material_page(md_rel: str, title: str, meta: dict, root: str) -> str:
     body = rewrite_assets(pandoc(strip_frontmatter((ROOT / md_rel).read_text(encoding="utf-8")),
                                  ROOT / md_rel))
+    # Внутри курса материалы ссылаются друг на друга как lecture-01.md.
+    # На сайте эти же ссылки должны вести на собранные .html-страницы.
+    body = MD_HREF.sub(
+        lambda match: f'{match.group(1)}{match.group(2)}.html{match.group(3) or ""}"',
+        body,
+    )
     return body
 
 
@@ -255,7 +294,6 @@ PRESENTATION_ASSET = re.compile(r'(src="|\]\()assets/')
 
 def presentation_page(md_rel: str) -> str:
     body = pandoc(strip_frontmatter((ROOT / md_rel).read_text(encoding="utf-8")), ROOT / md_rel)
-    body = re.sub(r'"assets/', '"presentation-assets/', body)
     body = re.sub(r"<!-- notes:.*?-->", "", body, flags=re.S)
     parts = re.split(r"<hr\s*/?>", body)
     slides = []
@@ -340,7 +378,9 @@ def main() -> int:
         print("WARN: dist/umk/umk.md нет — страница УМК не собрана", file=sys.stderr)
 
     assets = copy_assets()
-    print(f"Сайт: dist/site; страниц {pages + 1}, файлов вложений {assets}")
+    decks = copy_built_presentations()
+    print(f"Сайт: dist/site; страниц {pages + 1}, файлов вложений {assets}, "
+          f"презентаций {decks}")
 
     if args.no_pdf:
         return 0

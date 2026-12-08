@@ -18,10 +18,13 @@
 5. **Собрать КТП.** Скилл `create-ktp` делает `syllabus/ktp.md`, `ktp.yml`,
    `ktp.docx` и заготовки занятий. Проверка — та же рубрика.
 6. **Собрать план.** Скилл `build-course-plan` (агент `course-planner-agent`)
-   делает `plan.yml` из КТП и frontmatter. Руками `plan.yml` не правится.
+   делает `plan.yml` из КТП и frontmatter и собирает `README.md` со ссылками
+   на материалы и тестирование. Руками `plan.yml` и README не правятся.
 7. **Писать материалы** по скиллам `write-deep-lecture`,
-   `write-guided-practice`, `build-presentation-html`. Стиль — `docs/writing-style.md`,
-   визуалы — `docs/visual-style.md`, тема презентации — `templates/presentation/`.
+   `write-guided-practice`, `build-presentation-html`,
+   `build-presentation-board`. Стиль — `docs/writing-style.md`,
+   визуалы — `docs/visual-style.md`, тема презентации —
+   `templates/presentation/`, формат доски — `templates/presentation-board/`.
    Каждый материал проходит методиста и ворота `scripts/check_materials.py`;
    команды лекции сверяются с реальным прогоном через `scripts/exec_examples.py`,
    а практика проходит проверку проходимости ролью `student-agent`.

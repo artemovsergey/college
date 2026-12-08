@@ -65,11 +65,12 @@ course-<slug>/
 | Архитектор курса | `course-architect-agent` | `init-course-repository` | репозиторий, `course.yaml`, `AGENTS.md`, заготовка CI |
 | Архитектор курса | `course-architect-agent` | `create-rp` | `syllabus/rp.*`, `normative.yml`, `outcomes.yml` |
 | Архитектор курса | `course-architect-agent` | `create-ktp` | `syllabus/ktp.*`, заготовки занятий |
-| Планировщик | `course-planner-agent` | `build-course-plan` | `plan.yml` |
+| Планировщик | `course-planner-agent` | `build-course-plan` | `plan.yml`, `README.md` |
 | Лектор | `lecturer-agent` | `write-deep-lecture` | `lecture-NN.md` |
 | Практик | `practitioner-agent` | `write-guided-practice` | `practice-NN.md`, `selfwork-NN.md` |
 | Презентатор | `presenter-agent` | `build-presentation` | `presentation-NN.md` |
 | Сборщик презентации | `presentation-html-agent` | `build-presentation-html` | `presentations/built/<lesson-id>/` |
+| Сборщик доски | `presentation-board-agent` | `build-presentation-board` | `board.excalidraw`, `board.png`, `board.url` |
 | Сборщик УМК | `umk-agent` | `assemble-umk` | `dist/umk/umk.md`, `umk.docx` |
 | Сборщик сайта | — (скрипт) | `scripts/build_site.py` | `dist/site/`, `dist/pdf/*.pdf`, `dist/umk/umk.pdf` |
 | Методист | `methodist-agent` | — | отчёт по рубрике, без правки файлов |
