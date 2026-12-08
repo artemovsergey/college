@@ -11,3 +11,4 @@ solutions/**/obj/
 projects/**/bin/
 projects/**/obj/
 node_modules/
+docs/pipeline-run.json

@@ -44,7 +44,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import yaml
 
@@ -103,6 +103,7 @@ KIND_AGENTS = {
 # другие оболочки не зависели от opencode.
 AGENT_CMD = "opencode"
 RUNS_LOG = "docs/pipeline-runs.jsonl"
+RUN_STATE = "docs/pipeline-run.json"
 BLOCKED_REPORT = "docs/pipeline-blocked.md"
 
 
@@ -1036,12 +1037,190 @@ def stage_payloads(
     return stages
 
 
-def state_snapshot() -> dict[str, Any]:
-    """Машиночитаемое состояние пайплайна этапов 0–6."""
-    plan = load("plan.yml")
-    rows = collect_status_rows(plan)
-    current = locate_target()
-    blocked = {
+def pid_alive(pid: int) -> bool | None:
+    """Жив ли процесс. None — проверить не удалось."""
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        try:
+            result = subprocess.run(
+                ["tasklist", "/FI", f"PID eq {pid}", "/NH"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return str(pid) in result.stdout
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return None
+    return True
+
+
+def read_run_state() -> dict[str, Any] | None:
+    path = ROOT / RUN_STATE
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    pid = data.get("pid")
+    if not isinstance(pid, int):
+        return None
+    alive = pid_alive(pid)
+    active = alive is True
+    if alive is None:
+        try:
+            updated = dt.datetime.fromisoformat(str(data.get("updated_at", "")))
+            active = (dt.datetime.now() - updated).total_seconds() <= 2 * 3600
+        except (TypeError, ValueError):
+            active = False
+    return {**data, "active": active, "stale": not active}
+
+
+def write_run_state(**fields: Any) -> None:
+    path = ROOT / RUN_STATE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    now = dt.datetime.now().isoformat(timespec="seconds")
+    started = now
+    if path.exists():
+        try:
+            previous = json.loads(path.read_text(encoding="utf-8"))
+            if previous.get("pid") == os.getpid():
+                started = str(previous.get("started_at") or now)
+        except (OSError, ValueError):
+            pass
+    record = {
+        "schema": 1,
+        "pid": os.getpid(),
+        "started_at": started,
+        "updated_at": now,
+        **fields,
+    }
+    temporary = path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def clear_run_state() -> None:
+    path = ROOT / RUN_STATE
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def journal_tail(max_bytes: int = 262144) -> list[dict[str, Any]]:
+    path = ROOT / RUNS_LOG
+    if not path.exists():
+        return []
+    try:
+        size = path.stat().st_size
+        with path.open("rb") as stream:
+            if size > max_bytes:
+                stream.seek(-max_bytes, os.SEEK_END)
+                chunk = stream.read()
+                chunk = chunk.split(b"\n", 1)[-1]
+            else:
+                chunk = stream.read()
+    except OSError:
+        return []
+    records: list[dict[str, Any]] = []
+    for line in chunk.decode("utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(record, dict):
+            records.append(record)
+    return records
+
+
+def build_history(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    grouped: dict[tuple[str, int], dict[str, Any]] = {}
+    for record in records:
+        event = record.get("event")
+        if event not in {"agent", "gate", "gates", "result"}:
+            continue
+        target = str(record.get("target") or "")
+        try:
+            attempt = int(record.get("attempt"))
+        except (TypeError, ValueError):
+            continue
+        if not target:
+            continue
+        item = grouped.setdefault(
+            (target, attempt),
+            {
+                "at": record.get("at", ""),
+                "stage": record.get("stage"),
+                "target": target,
+                "attempt": attempt,
+                "agents": [],
+                "gates": [],
+                "gates_ok": None,
+                "result": None,
+                "return_to": "",
+            },
+        )
+        if record.get("stage") is not None:
+            item["stage"] = record.get("stage")
+        if event == "agent":
+            item["agents"].append(
+                {
+                    "agent": record.get("agent", ""),
+                    "code": record.get("code"),
+                    "duration_s": record.get("duration_s"),
+                    "at": record.get("at", ""),
+                }
+            )
+        elif event == "gate":
+            item["gates"].append(
+                {
+                    "command": record.get("command", ""),
+                    "code": record.get("code"),
+                    "duration_s": record.get("duration_s"),
+                    "at": record.get("at", ""),
+                }
+            )
+        elif event == "gates":
+            item["gates_ok"] = bool(record.get("ok"))
+        elif event == "result":
+            item["result"] = {
+                "ok": bool(record.get("ok")),
+                "reason": record.get("reason", ""),
+                "at": record.get("at", ""),
+            }
+            item["return_to"] = str(record.get("return_to") or "")
+    attempts: list[dict[str, Any]] = []
+    for item in grouped.values():
+        agents = item["agents"]
+        item["agent"] = agents[0]["agent"] if agents else ""
+        item["agent_code"] = agents[0]["code"] if agents else None
+        item["agent_duration_s"] = agents[0]["duration_s"] if agents else None
+        if item["gates_ok"] is None and item["gates"]:
+            item["gates_ok"] = all(gate.get("code") == 0 for gate in item["gates"])
+        if not item["return_to"] and item["result"] is not None:
+            item["return_to"] = str(item["result"].get("return_to") or "")
+        safe = re.sub(r"[^A-Za-z0-9_.-]+", "-", item["target"])
+        rework_path = ROOT / "docs" / "rework" / f"{safe}-attempt-{item['attempt']}.md"
+        item["rework"] = rework_path.relative_to(ROOT).as_posix() if rework_path.exists() else None
+        attempts.append(item)
+    attempts.sort(key=lambda item: str(item.get("at", "")))
+    return attempts[-50:]
+
+
+def read_blocked(records: list[dict[str, Any]]) -> dict[str, Any]:
+    empty = {
         "active": False,
         "since": None,
         "stage": None,
@@ -1051,7 +1230,115 @@ def state_snapshot() -> dict[str, Any]:
         "reason": None,
         "return_to": None,
     }
-    stages = stage_payloads(current, rows, None, blocked)
+    path = ROOT / BLOCKED_REPORT
+    if not path.exists():
+        return empty
+    try:
+        text = path.read_text(encoding="utf-8")
+        section = re.split(r"(?m)^## ", text)[-1]
+        lines = section.splitlines()
+        heading = re.match(r"(.+?)\s+—\s+(.+)", lines[0]) if lines else None
+        stage_match = re.search(r"(?m)^- Этап:\s*(\d+)", section)
+        object_match = re.search(r"(?m)^- Артефакт:\s*`?([^`\n]+)`?", section)
+        attempts_match = re.search(r"(?m)^- Попыток:\s*(\d+)", section)
+        reason_match = re.search(r"(?m)^- Причина:\s*(.*)", section)
+    except OSError:
+        return empty
+    if heading is None:
+        return empty
+    key = heading.group(2).strip()
+    stage = int(stage_match.group(1)) if stage_match else None
+    blocked_event = None
+    for record in records:
+        if record.get("target") == key and record.get("event") in {"blocked", "result"}:
+            blocked_event = record
+    active = bool(blocked_event and blocked_event.get("event") == "blocked")
+    return {
+        "active": active,
+        "since": (
+            str(blocked_event.get("at"))
+            if blocked_event and blocked_event.get("event") == "blocked"
+            else dt.datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds")
+        ),
+        "stage": stage,
+        "key": key,
+        "object": object_match.group(1).strip() if object_match else None,
+        "attempts": int(attempts_match.group(1)) if attempts_match else 0,
+        "reason": reason_match.group(1).strip() if reason_match else None,
+        "return_to": (
+            blocked_event.get("return_to")
+            if blocked_event and blocked_event.get("event") == "blocked"
+            else None
+        ),
+    }
+
+
+def target_attempts(key: str, records: list[dict[str, Any]]) -> int:
+    return sum(
+        1
+        for record in records
+        if record.get("event") == "agent" and record.get("target") == key
+    )
+
+
+def stage_failed(stage: int, key: str, records: list[dict[str, Any]]) -> bool:
+    relevant = [
+        record
+        for record in records
+        if record.get("target") == key
+        and record.get("event") in {"agent", "gate", "gates", "result"}
+    ]
+    for record in reversed(relevant):
+        if record.get("event") == "result":
+            return not bool(record.get("ok"))
+        if record.get("event") in {"agent", "gate"} and record.get("code") not in {None, 0}:
+            return True
+    return False
+
+
+def apply_gate_history(
+    stages: list[dict[str, Any]],
+    current: Target | None,
+    records: list[dict[str, Any]],
+) -> None:
+    for stage in stages:
+        number = stage["stage"]
+        if number == 4 and current is not None and current.stage == 4:
+            key = current.key
+        else:
+            key = STAGE_KEYS.get(number, "")
+        last_gate: dict[str, dict[str, Any]] = {}
+        for record in records:
+            if record.get("event") == "gate" and record.get("target") == key:
+                last_gate[str(record.get("command", ""))] = record
+        for gate in stage["gates"]:
+            record = last_gate.get(gate["command"])
+            if record is None:
+                continue
+            gate["status"] = "passed" if record.get("code") == 0 else "failed"
+            gate["code"] = record.get("code")
+            gate["at"] = record.get("at")
+            gate["duration_s"] = record.get("duration_s")
+
+
+def state_snapshot() -> dict[str, Any]:
+    """Машиночитаемое состояние пайплайна этапов 0–6."""
+    plan = load("plan.yml")
+    rows = collect_status_rows(plan)
+    current = locate_target()
+    records = journal_tail()
+    run = read_run_state()
+    blocked = read_blocked(records)
+    attempts = target_attempts(current.key, records) if current is not None else 0
+    failed_stages: set[int] = set()
+    if (
+        current is not None
+        and stage_failed(current.stage, current.key, records)
+        and not blocked.get("active")
+    ):
+        failed_stages.add(current.stage)
+    stages = stage_payloads(current, rows, run, blocked, failed_stages)
+    apply_gate_history(stages, current, records)
     return {
         "schema": 1,
         "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
@@ -1059,12 +1346,12 @@ def state_snapshot() -> dict[str, Any]:
         "course": course_payload(),
         "stages_total": 7,
         "stages_done": sum(1 for stage in stages if stage["status"] == "done"),
-        "current": target_payload(current),
+        "current": target_payload(current, attempts),
         "stages": stages,
         "lessons_summary": lessons_summary(rows),
-        "run": None,
+        "run": run,
         "blocked": blocked,
-        "history": {"attempts": []},
+        "history": {"attempts": build_history(records)},
     }
 
 
@@ -1083,8 +1370,24 @@ def state_command(as_json: bool = False) -> int:
     print(f"Пройдено: {snapshot['stages_done']} из {snapshot['stages_total']}")
     if current is not None:
         print(f"Текущий: {current['key']} — {current['title']}")
-    print("Прогон: нет")
-    print("Блокировка: нет")
+    run = snapshot["run"]
+    if run and run.get("active"):
+        print(
+            f"Прогон: этап {run.get('stage')}, попытка {run.get('attempt')}, "
+            f"фаза {run.get('phase')}"
+        )
+    elif run and run.get("stale"):
+        print(f"Прогон: прерван (pid {run.get('pid')}, этап {run.get('stage')})")
+    else:
+        print("Прогон: нет")
+    blocked = snapshot["blocked"]
+    if blocked.get("active"):
+        print(
+            f"Блокировка: этап {blocked.get('stage')}, "
+            f"{blocked.get('key')} — {blocked.get('reason')}"
+        )
+    else:
+        print("Блокировка: нет")
     return 0
 
 
@@ -1133,10 +1436,18 @@ def print_target(target: Target) -> None:
     print("Цикл до готовности: python3 scripts/pipeline.py run --yes")
 
 
-def execute_gates(target: Target, timeout: int = 3600) -> tuple[bool, str]:
+def execute_gates(
+    target: Target,
+    timeout: int = 3600,
+    on_gate: Callable[[int, int, str], None] | None = None,
+    attempt: int | None = None,
+) -> tuple[bool, str]:
     failed = False
     evidence = ""
-    for gate in target.gates:
+    total = len(target.gates)
+    for index, gate in enumerate(target.gates, start=1):
+        if on_gate is not None:
+            on_gate(index, total, gate)
         print(f"$ {gate}")
         started = time.monotonic()
         try:
@@ -1162,6 +1473,8 @@ def execute_gates(target: Target, timeout: int = 3600) -> tuple[bool, str]:
             {
                 "event": "gate",
                 "target": target.key,
+                "stage": target.stage,
+                "attempt": attempt,
                 "command": gate,
                 "code": code,
                 "duration_s": duration,
@@ -1279,6 +1592,16 @@ def write_blocked(target: Target, attempts: int, reason: str) -> None:
 """
     with path.open("a", encoding="utf-8") as stream:
         stream.write(text)
+    journal(
+        {
+            "event": "blocked",
+            "target": target.key,
+            "stage": target.stage,
+            "attempts": attempts,
+            "reason": reason,
+            "return_to": report_return_to(target),
+        }
+    )
     print(f"Пайплайн остановлен. Отчёт: {path.relative_to(ROOT)}")
 
 
@@ -1398,6 +1721,42 @@ def run_pipeline(
         print("Запуск модели не выполнялся: добавь --yes.")
         return 0
 
+    live = read_run_state()
+    if live and live.get("active"):
+        print(
+            f"ERROR: уже идёт прогон (pid {live.get('pid')}, "
+            f"этап {live.get('stage')}, фаза {live.get('phase')})"
+        )
+        return 2
+    write_run_state(
+        phase="start",
+        stage=target.stage,
+        key=target.key,
+        attempt=0,
+        max_attempts=max_attempts,
+    )
+    try:
+        return _run_loop(
+            once=once,
+            max_attempts=max_attempts,
+            max_steps=max_steps,
+            timeout=timeout,
+            stage=stage,
+            lesson=lesson,
+        )
+    finally:
+        clear_run_state()
+
+
+def _run_loop(
+    *,
+    once: bool,
+    max_attempts: int,
+    max_steps: int,
+    timeout: int,
+    stage: int | None,
+    lesson: str | None,
+) -> int:
     attempts: dict[str, int] = {}
     forced = lesson or ""
     last_reason = ""
@@ -1423,6 +1782,13 @@ def run_pipeline(
         if attempt > max_attempts:
             write_blocked(target, max_attempts, last_reason)
             return 1
+        write_run_state(
+            phase="start",
+            stage=target.stage,
+            key=key,
+            attempt=attempt,
+            max_attempts=max_attempts,
+        )
 
         steps += 1
         print()
@@ -1433,13 +1799,24 @@ def run_pipeline(
 
         if target.agent:
             prompt = agent_prompt(target, attempt)
+            write_run_state(
+                phase="agent",
+                stage=target.stage,
+                key=key,
+                attempt=attempt,
+                max_attempts=max_attempts,
+                agent=target.agent,
+                skill=target.skill,
+            )
             code, output, duration = run_agent(target.agent, prompt, timeout)
             journal(
                 {
                     "event": "agent",
                     "target": key,
+                    "stage": target.stage,
                     "attempt": attempt,
                     "agent": target.agent,
+                    "skill": target.skill,
                     "code": code,
                     "duration_s": duration,
                 }
@@ -1451,11 +1828,28 @@ def run_pipeline(
                     return 1
                 continue
 
-        gates_ok, evidence = execute_gates(target, timeout)
+        def on_gate(index: int, total: int, gate: str) -> None:
+            write_run_state(
+                phase="gates",
+                stage=target.stage,
+                key=key,
+                attempt=attempt,
+                max_attempts=max_attempts,
+                agent=target.agent,
+                skill=target.skill,
+                gate=gate,
+                gate_index=index,
+                gates_total=total,
+            )
+
+        gates_ok, evidence = execute_gates(
+            target, timeout, on_gate=on_gate, attempt=attempt
+        )
         journal(
             {
                 "event": "gates",
                 "target": key,
+                "stage": target.stage,
                 "attempt": attempt,
                 "ok": gates_ok,
             }
@@ -1472,13 +1866,23 @@ def run_pipeline(
             if not run_ok:
                 material = ROOT / target.object
                 before_sha = file_sha(material)
+                write_run_state(
+                    phase="student",
+                    stage=target.stage,
+                    key=key,
+                    attempt=attempt,
+                    max_attempts=max_attempts,
+                    agent="student-agent",
+                )
                 code, output, duration = run_agent("student-agent", student_prompt(target), timeout)
                 journal(
                     {
                         "event": "agent",
                         "target": key,
+                        "stage": target.stage,
                         "attempt": attempt,
                         "agent": "student-agent",
+                        "skill": "",
                         "code": code,
                         "duration_s": duration,
                     }
@@ -1512,6 +1916,14 @@ def run_pipeline(
 
         if target.review:
             report_path = next_report_path(target.report_stem)
+            write_run_state(
+                phase="review",
+                stage=target.stage,
+                key=key,
+                attempt=attempt,
+                max_attempts=max_attempts,
+                agent="methodist-agent",
+            )
             code, output, duration = run_agent(
                 "methodist-agent",
                 methodist_prompt(target, report_path),
@@ -1521,8 +1933,10 @@ def run_pipeline(
                 {
                     "event": "agent",
                     "target": key,
+                    "stage": target.stage,
                     "attempt": attempt,
                     "agent": "methodist-agent",
+                    "skill": "",
                     "code": code,
                     "duration_s": duration,
                 }
@@ -1530,18 +1944,35 @@ def run_pipeline(
             evidence += f"\nmethodist-agent: {output[-3000:]}"
 
         done, reason = target_done(target)
+        return_to = report_return_to(target)
+        write_run_state(
+            phase="result",
+            stage=target.stage,
+            key=key,
+            attempt=attempt,
+            max_attempts=max_attempts,
+        )
         journal(
             {
                 "event": "result",
                 "target": key,
+                "stage": target.stage,
                 "attempt": attempt,
                 "ok": done,
                 "reason": reason,
+                "return_to": return_to,
             }
         )
         if done:
             print(f"ЭТАП ПРОЙДЕН: {target.key} — {reason or 'готово'}")
             if target.stage <= 3:
+                write_run_state(
+                    phase="waiting",
+                    stage=target.stage,
+                    key=key,
+                    attempt=attempt,
+                    max_attempts=max_attempts,
+                )
                 print(
                     f"Этап {target.stage} закрыт. По политике пайплайна его "
                     f"утверждает преподаватель; следующий запуск продолжит дальше."
@@ -1555,7 +1986,6 @@ def run_pipeline(
         feedback = write_feedback(target, attempt, reason, evidence)
         print(f"НЕ ПРОЙДЕНО: {reason}")
         print(f"Замечания: {feedback.relative_to(ROOT)}")
-        return_to = report_return_to(target)
         if return_to and return_to != "none" and is_earlier(return_to, target):
             print(f"Возврат на предыдущий этап: {return_to}")
             forced = return_to

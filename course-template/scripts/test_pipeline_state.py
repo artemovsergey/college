@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime as dt
 from pathlib import Path
 
 PIPELINE = Path(__file__).with_name("pipeline.py")
@@ -356,6 +358,194 @@ class PipelineStateTest(unittest.TestCase):
         data = json.loads(result.stdout)
         self.assertEqual(data["course"]["code"], "")
         self.assertEqual(data["course"]["slug"], self.repo.root.name)
+
+    def test_state_shows_live_run(self) -> None:
+        self.repo.write(
+            "docs/pipeline-run.json",
+            json.dumps(
+                {
+                    "schema": 1,
+                    "pid": os.getpid(),
+                    "started_at": "2026-12-08T10:00:00",
+                    "updated_at": dt.now().isoformat(timespec="seconds"),
+                    "stage": 4,
+                    "key": "1-l1",
+                    "attempt": 2,
+                    "max_attempts": 3,
+                    "phase": "agent",
+                    "agent": "lecturer-agent",
+                    "skill": "write-deep-lecture",
+                }
+            ),
+        )
+        data = json.loads(self.repo.run("state", "--json").stdout)
+        self.assertTrue(data["run"]["active"])
+        self.assertFalse(data["run"]["stale"])
+        self.assertEqual(data["run"]["phase"], "agent")
+        self.assertEqual(data["stages"][4]["status"], "running")
+
+    def test_state_stale_run_after_dead_pid(self) -> None:
+        process = subprocess.Popen([sys.executable, "-c", "pass"])
+        process.wait()
+        self.repo.write(
+            "docs/pipeline-run.json",
+            json.dumps(
+                {
+                    "schema": 1,
+                    "pid": process.pid,
+                    "started_at": "2026-12-08T10:00:00",
+                    "updated_at": "2026-12-08T10:00:01",
+                    "stage": 4,
+                    "key": "1-l1",
+                    "attempt": 1,
+                    "max_attempts": 3,
+                    "phase": "gates",
+                }
+            ),
+        )
+        data = json.loads(self.repo.run("state", "--json").stdout)
+        self.assertFalse(data["run"]["active"])
+        self.assertTrue(data["run"]["stale"])
+
+    def test_state_history_from_journal(self) -> None:
+        records = [
+            {
+                "at": "2026-12-08T10:00:00",
+                "event": "agent",
+                "target": "1-l1",
+                "stage": 4,
+                "attempt": 1,
+                "agent": "lecturer-agent",
+                "skill": "write-deep-lecture",
+                "code": 0,
+                "duration_s": 12.5,
+            },
+            {
+                "at": "2026-12-08T10:00:13",
+                "event": "gate",
+                "target": "1-l1",
+                "stage": 4,
+                "attempt": 1,
+                "command": "python3 scripts/check_materials.py .",
+                "code": 1,
+                "duration_s": 2.0,
+            },
+            {
+                "at": "2026-12-08T10:00:15",
+                "event": "gates",
+                "target": "1-l1",
+                "stage": 4,
+                "attempt": 1,
+                "ok": False,
+            },
+            {
+                "at": "2026-12-08T10:00:15",
+                "event": "result",
+                "target": "1-l1",
+                "stage": 4,
+                "attempt": 1,
+                "ok": False,
+                "reason": "ворота этапа не пройдены",
+                "return_to": "1-l1",
+            },
+        ]
+        self.repo.write(
+            "docs/pipeline-runs.jsonl",
+            "\n".join(json.dumps(record, ensure_ascii=False) for record in records) + "\n",
+        )
+        data = json.loads(self.repo.run("state", "--json").stdout)
+        attempt = data["history"]["attempts"][0]
+        self.assertEqual(attempt["stage"], 4)
+        self.assertEqual(attempt["attempt"], 1)
+        self.assertEqual(attempt["agent"], "lecturer-agent")
+        self.assertEqual(attempt["gates"][0]["code"], 1)
+        self.assertFalse(attempt["gates_ok"])
+        self.assertEqual(attempt["return_to"], "1-l1")
+
+    def test_blocked_active_until_successful_result(self) -> None:
+        self.repo.write(
+            "docs/pipeline-blocked.md",
+            "## 2026-12-08 10:00 — 1-l1\n\n- Этап: 4\n"
+            "- Артефакт: `course/chapter-01/lecture-01.md`\n"
+            "- Попыток: 3\n- Причина: ворота не пройдены\n",
+        )
+        self.repo.write(
+            "docs/pipeline-runs.jsonl",
+            json.dumps(
+                {
+                    "at": "2026-12-08T10:00:00",
+                    "event": "blocked",
+                    "target": "1-l1",
+                    "stage": 4,
+                    "attempts": 3,
+                    "reason": "ворота не пройдены",
+                    "return_to": "1-l1",
+                }
+            )
+            + "\n",
+        )
+        data = json.loads(self.repo.run("state", "--json").stdout)
+        self.assertTrue(data["blocked"]["active"])
+        self.assertEqual(data["blocked"]["stage"], 4)
+        self.assertEqual(data["stages"][4]["status"], "blocked")
+
+        with open(self.repo.root / "docs/pipeline-runs.jsonl", "a", encoding="utf-8") as fh:
+            fh.write(
+                json.dumps(
+                    {
+                        "at": "2026-12-08T11:00:00",
+                        "event": "result",
+                        "target": "1-l1",
+                        "stage": 4,
+                        "attempt": 1,
+                        "ok": True,
+                        "reason": "",
+                    }
+                )
+                + "\n"
+            )
+        data = json.loads(self.repo.run("state", "--json").stdout)
+        self.assertFalse(data["blocked"]["active"])
+
+    def test_state_reads_only_journal_tail(self) -> None:
+        noise = "\n".join(json.dumps({"event": "noise", "pad": "x" * 200}) for _ in range(2000))
+        last = json.dumps(
+            {
+                "at": "2026-12-08T10:00:00",
+                "event": "agent",
+                "target": "1-l1",
+                "stage": 4,
+                "attempt": 1,
+                "agent": "lecturer-agent",
+                "code": 0,
+                "duration_s": 1.0,
+            }
+        )
+        self.repo.write("docs/pipeline-runs.jsonl", noise + "\n" + last + "\n")
+        data = json.loads(self.repo.run("state", "--json").stdout)
+        self.assertEqual(len(data["history"]["attempts"]), 1)
+        self.assertEqual(data["history"]["attempts"][0]["target"], "1-l1")
+
+    def test_run_refuses_when_live_run_exists(self) -> None:
+        self.repo.write(
+            "docs/pipeline-run.json",
+            json.dumps(
+                {
+                    "schema": 1,
+                    "pid": os.getpid(),
+                    "started_at": "2026-12-08T10:00:00",
+                    "updated_at": dt.now().isoformat(timespec="seconds"),
+                    "stage": 4,
+                    "key": "1-l1",
+                    "attempt": 1,
+                    "max_attempts": 3,
+                    "phase": "agent",
+                }
+            ),
+        )
+        result = self.repo.run("run", "--yes")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("уже идёт", result.stdout + result.stderr)
 
 
 if __name__ == "__main__":
