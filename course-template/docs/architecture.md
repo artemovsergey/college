@@ -32,32 +32,32 @@
 ## 3. Этапы
 
 ```text
-0. init-course-repository   → репозиторий, course.yaml, AGENTS.md, заготовка CI
-1. create-rp               → syllabus/rp.md, rp.yml, rp.docx
-2. create-ktp              → syllabus/ktp.md, ktp.yml, ktp.docx
-3. build-course-plan       → plan.yml, заготовки занятий
-4. материалы               → lecture-NN.md, practice-NN.md, presentation-NN.md
-5. assemble-umk            → dist/umk/umk.md, umk.docx
-6. публикация              → dist/site/, dist/pdf/*.pdf, dist/umk/umk.pdf
+1. init-course-repository   → репозиторий, course.yaml, AGENTS.md, заготовка CI
+2. create-rp               → syllabus/rp.md, rp.yml, rp.docx
+3. create-ktp              → syllabus/ktp.md, ktp.yml, ktp.docx
+4. build-course-plan       → plan.yml, заготовки занятий
+5. материалы               → lecture-NN.md, practice-NN.md, presentation-NN.md
+6. assemble-umk            → dist/umk/umk.md, umk.docx
+7. публикация              → dist/site/, dist/pdf/*.pdf, dist/umk/umk.pdf
 ```
 
-Этапы 0–2 — начальный контур. Этапы 3–6 подключаются после того, как РП и КТП
-приняты. Сайт собирается на этапе 6 из тех же Markdown (`scripts/build_site.py`),
+Этапы 1–3 — начальный контур. Этапы 4–7 подключаются после того, как РП и КТП
+приняты. Сайт собирается на этапе 7 из тех же Markdown (`scripts/build_site.py`),
 PDF печатается из того же HTML. LMS, тесты и анимации — следующие цели.
 
 Движение по этапам ведёт `scripts/pipeline.py`: он определяет текущий этап по
 файлам, показывает шаг (`next`) и замыкает цикл `run --yes` — агент → ворота →
 отчёт → доработка. Провал ворот возвращает артефакт, а `return_to` в отчёте
-методиста — более ранний этап. Этапы 0–3 после успеха ждут утверждения
-преподавателя, этапы 4–6 продолжаются автоматически.
+методиста — более ранний этап. Этапы 1–4 после успеха ждут утверждения
+преподавателя, этапы 5–7 продолжаются автоматически.
 
-### Этап 0. Репозиторий
+### Этап 1. Репозиторий
 
 `init-course-repository` создаёт репозиторий из шаблона: структуру каталогов,
 `course.yaml`, `AGENTS.md`, пустые `syllabus/` и `course/`, заготовка CI. Заполняются
 код специальности, модуль, группа, курс, семестр, преподаватель и стек.
 
-### Этап 1. Рабочая программа
+### Этап 2. Рабочая программа
 
 `create-rp` принимает:
 
@@ -78,7 +78,7 @@ PDF печатается из того же HTML. LMS, тесты и анима�
 сборки), `syllabus/rp.docx` (по шаблону колледжа), `syllabus/normative.yml`
 (реестр источников), `syllabus/outcomes.yml` и матрица ПК/ОК.
 
-### Этап 2. Календарно-тематический план
+### Этап 3. Календарно-тематический план
 
 `create-ktp` принимает утверждённую РП и параметры семестра: группа, курс,
 семестр, общее число часов. Результат: `syllabus/ktp.md`, `syllabus/ktp.yml`,
@@ -88,7 +88,7 @@ PDF печатается из того же HTML. LMS, тесты и анима�
 распределены; у практики есть лекция-опора; нет раздела без практики; номера
 занятий уникальны.
 
-### Этап 3. План для сборки
+### Этап 4. План для сборки
 
 `build-course-plan` собирает `plan.yml` из `ktp.yml` и frontmatter занятий.
 `plan.yml` — производный манифест: он не правится руками. При изменении КТП

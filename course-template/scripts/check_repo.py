@@ -203,7 +203,7 @@ def main() -> int:
     if ERRORS:
         print(f"Репозиторий: ошибок {len(ERRORS)}, предупреждений {len(WARNINGS)}")
         return 1
-    print(f"Репозиторий: ошибок нет, предупреждений {len(WARNINGS)} — этап 0 пройден")
+    print(f"Репозиторий: ошибок нет, предупреждений {len(WARNINGS)} — этап 1 пройден")
     return 0
 
 

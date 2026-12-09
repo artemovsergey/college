@@ -213,13 +213,13 @@ class PipelineStateTest(unittest.TestCase):
         (self.repo.root / "plan.yml").unlink()
         (self.repo.root / "docs" / "plan-review.md").unlink()
         result = self.repo.run("next")
-        self.assertIn("этап 0", result.stdout.lower())
+        self.assertIn("этап 1", result.stdout.lower())
         self.assertIn("course-architect-agent", result.stdout)
 
     def test_next_requires_plan_review(self) -> None:
         (self.repo.root / "docs" / "plan-review.md").unlink()
         result = self.repo.run("next")
-        self.assertIn("этап 3", result.stdout.lower())
+        self.assertIn("этап 4", result.stdout.lower())
         self.assertIn("plan-review", result.stdout)
 
     def test_return_to_is_visible_in_status(self) -> None:
@@ -298,7 +298,7 @@ class PipelineStateTest(unittest.TestCase):
     def test_state_matches_next_target(self) -> None:
         nxt = self.repo.run("next")
         data = json.loads(self.repo.run("state", "--json").stdout)
-        self.assertIn("Следующий шаг: этап 4", nxt.stdout)
+        self.assertIn("Следующий шаг: этап 5", nxt.stdout)
         self.assertEqual(data["current"]["stage"], 4)
         self.assertEqual(data["current"]["key"], "1-l1")
         self.assertEqual(data["current"]["agent"], "lecturer-agent")
@@ -320,7 +320,7 @@ class PipelineStateTest(unittest.TestCase):
         self.repo.write(
             "docs/lecture-01-review-1.md",
             report(
-                "после исправлений",
+                "нет",
                 "course/chapter-01/lecture-01.md",
                 sha(LESSON),
                 return_to="1-l1",
@@ -334,12 +334,25 @@ class PipelineStateTest(unittest.TestCase):
         )
         stage4 = data["stages"][4]
         self.assertEqual(stage4["report"]["path"], "docs/lecture-01-review-1.md")
-        self.assertEqual(stage4["report"]["verdict"], "после исправлений")
+        self.assertEqual(stage4["report"]["verdict"], "нет")
         self.assertEqual(stage4["report"]["return_to"], "1-l1")
         stage5 = data["stages"][5]
         self.assertTrue(
             any(a["path"] == "dist/umk/umk.md" and not a["exists"] for a in stage5["artifacts"])
         )
+
+    def test_state_stage4_report_is_none_for_other_lesson(self) -> None:
+        self.repo.write(
+            "docs/practice-01-review-1.md",
+            report(
+                "да",
+                "course/chapter-01/practice-01.md",
+                sha(PRACTICE),
+                return_to="1-p1",
+            ),
+        )
+        data = json.loads(self.repo.run("state", "--json").stdout)
+        self.assertIsNone(data["stages"][4]["report"])
 
     def test_state_is_read_only(self) -> None:
         def snapshot() -> list[str]:

@@ -84,6 +84,11 @@ STAGE_TITLES = {
     6: "публикация",
 }
 STAGE_KEYS = {0: "repo", 1: "rp", 2: "ktp", 3: "plan", 5: "umk", 6: "publish"}
+
+
+def stage_no(stage: int | None) -> str:
+    """Номер этапа для человека: этапы нумеруются с единицы."""
+    return str(stage + 1) if isinstance(stage, int) else "?"
 RETURN_KEYWORDS = {"repo", "rp", "ktp", "plan", "umk", "publish", "none"}
 KIND_RUBRICS = {
     "lecture": "material-lecture@1",
@@ -1002,6 +1007,7 @@ def target_payload(target: Target | None, attempts: int = 0) -> dict[str, Any] |
         rework = recheck_count(Path(target.object).stem)
     return {
         "stage": target.stage,
+        "number": target.stage + 1,
         "key": target.key,
         "title": target.title,
         "reason": target.reason,
@@ -1086,6 +1092,7 @@ def stage_payloads(
         stages.append(
             {
                 "stage": stage,
+                "number": stage + 1,
                 "key": STAGE_KEYS.get(stage, "materials" if stage == 4 else ""),
                 "title": STAGE_TITLES[stage],
                 "status": status,
@@ -1395,7 +1402,7 @@ def apply_gate_history(
 
 
 def state_snapshot() -> dict[str, Any]:
-    """Машиночитаемое состояние пайплайна этапов 0–6."""
+    """Машиночитаемое состояние пайплайна этапов 1–7."""
     plan = load("plan.yml")
     rows = collect_status_rows(plan)
     current = locate_target()
@@ -1439,24 +1446,24 @@ def state_command(as_json: bool = False) -> int:
     if current is None:
         print("STATE: все этапы пройдены")
     else:
-        print(f"STATE: этап {current['stage']} — {STAGE_TITLES[current['stage']]}")
+        print(f"STATE: этап {stage_no(current['stage'])} — {STAGE_TITLES[current['stage']]}")
     print(f"Пройдено: {snapshot['stages_done']} из {snapshot['stages_total']}")
     if current is not None:
         print(f"Текущий: {current['key']} — {current['title']}")
     run = snapshot["run"]
     if run and run.get("active"):
         print(
-            f"Прогон: этап {run.get('stage')}, попытка {run.get('attempt')}, "
+            f"Прогон: этап {stage_no(run.get('stage'))}, попытка {run.get('attempt')}, "
             f"фаза {run.get('phase')}"
         )
     elif run and run.get("stale"):
-        print(f"Прогон: прерван (pid {run.get('pid')}, этап {run.get('stage')})")
+        print(f"Прогон: прерван (pid {run.get('pid')}, этап {stage_no(run.get('stage'))})")
     else:
         print("Прогон: нет")
     blocked = snapshot["blocked"]
     if blocked.get("active"):
         print(
-            f"Блокировка: этап {blocked.get('stage')}, "
+            f"Блокировка: этап {stage_no(blocked.get('stage'))}, "
             f"{blocked.get('key')} — {blocked.get('reason')}"
         )
     else:
@@ -1494,7 +1501,7 @@ def is_earlier(key: str, target: Target) -> bool:
 
 
 def print_target(target: Target) -> None:
-    print(f"Следующий шаг: этап {target.stage} — {STAGE_TITLES[target.stage]}")
+    print(f"Следующий шаг: этап {stage_no(target.stage)} — {STAGE_TITLES[target.stage]}")
     print(f"Артефакт: {target.key} — {target.title}")
     if target.reason:
         print(f"Причина: {target.reason}")
@@ -1624,7 +1631,7 @@ def write_feedback(target: Target, attempt: int, reason: str, evidence: str) -> 
     report = latest_report(target)
     text = f"""# Доработка: {target.key}
 
-- Этап: {target.stage} — {STAGE_TITLES[target.stage]}
+- Этап: {stage_no(target.stage)} — {STAGE_TITLES[target.stage]}
 - Артефакт: `{target.object}`
 - Попытка: {attempt}
 - Отчёт проверки: `{report.relative_to(ROOT) if report else "нет"}`
@@ -1684,7 +1691,7 @@ def agent_prompt(target: Target, attempt: int) -> str:
     feedback = ROOT / "docs" / "rework" / f"{re.sub(r'[^A-Za-z0-9_.-]+', '-', target.key)}-attempt-{attempt - 1}.md"
     lines = [
         f"Работай в корне репозитория `{ROOT}`.",
-        f"Этап {target.stage} — {STAGE_TITLES[target.stage]}.",
+        f"Этап {stage_no(target.stage)} — {STAGE_TITLES[target.stage]}.",
         f"Артефакт: `{target.object}` ({target.title}).",
         f"Используй скилл `{target.skill}`.",
     ]
@@ -1790,13 +1797,13 @@ def run_pipeline(
     lesson: str | None,
 ) -> int:
     if stage is not None and not 0 <= stage <= 6:
-        print("--stage должен быть от 0 до 6")
+        print("--stage должен быть от 1 до 7")
         return 2
 
     target = locate_target(stage_filter=stage, lesson_filter=lesson)
     if target is None:
         if stage is not None:
-            print(f"Этап {stage} — {STAGE_TITLES[stage]}: завершён")
+            print(f"Этап {stage_no(stage)} — {STAGE_TITLES[stage]}: завершён")
         else:
             print("Пайплайн: все этапы пройдены, публикация собрана")
         return 0
@@ -1805,7 +1812,7 @@ def run_pipeline(
         if target.agent:
             print(
                 "Команда: python3 scripts/pipeline.py run --yes"
-                + (f" --stage {stage}" if stage is not None else "")
+                + (f" --stage {stage_no(stage)}" if stage is not None else "")
                 + (f" --lesson {lesson}" if lesson else "")
             )
         print("Запуск модели не выполнялся: добавь --yes.")
@@ -1815,7 +1822,7 @@ def run_pipeline(
     if live and live.get("active"):
         print(
             f"ERROR: уже идёт прогон (pid {live.get('pid')}, "
-            f"этап {live.get('stage')}, фаза {live.get('phase')})"
+            f"этап {stage_no(live.get('stage'))}, фаза {live.get('phase')})"
         )
         return 2
     write_run_state(
@@ -1883,7 +1890,7 @@ def _run_loop(
         steps += 1
         print()
         print("=" * 70)
-        print(f"Этап {target.stage}: {target.key} — {target.title}")
+        print(f"Этап {stage_no(target.stage)}: {target.key} — {target.title}")
         print(f"Попытка {attempt}/{max_attempts}")
         print("=" * 70)
 
@@ -2100,7 +2107,7 @@ def _run_loop(
                     max_attempts=max_attempts,
                 )
                 print(
-                    f"Этап {target.stage} закрыт. По политике пайплайна его "
+                    f"Этап {stage_no(target.stage)} закрыт. По политике пайплайна его "
                     f"утверждает преподаватель; следующий запуск продолжит дальше."
                 )
                 return 0
@@ -2237,7 +2244,7 @@ def main() -> int:
         "  audit [--no-strict]\n"
         "  state [--json]\n"
         "  sha <файл>\n"
-        "  run [--yes] [--once] [--dry-run] [--stage 0..6] [--lesson <id>]\n"
+        "  run [--yes] [--once] [--dry-run] [--stage 1..7] [--lesson <id>]\n"
         "      [--max-attempts 3] [--max-steps 60] [--timeout 3600]\n"
         "      [--agent-cmd opencode]"
     )
@@ -2276,10 +2283,14 @@ def main() -> int:
             max_attempts = int(opts.get("--max-attempts", 3))
             max_steps = int(opts.get("--max-steps", 60))
             timeout = int(opts.get("--timeout", 3600))
-            stage = int(opts["--stage"]) if "--stage" in opts else None
+            stage_input = int(opts["--stage"]) if "--stage" in opts else None
         except (TypeError, ValueError):
             print("ERROR: числовые опции должны быть целыми")
             return 2
+        if stage_input is not None and not 1 <= stage_input <= 7:
+            print("ERROR: --stage должен быть от 1 до 7")
+            return 2
+        stage = stage_input - 1 if stage_input is not None else None
         if max_attempts < 1 or max_steps < 1 or timeout < 1:
             print("ERROR: лимиты должны быть положительными")
             return 2
