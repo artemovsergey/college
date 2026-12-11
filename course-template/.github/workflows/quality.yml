@@ -47,6 +47,7 @@ jobs:
           sys.exit(0 if data.get("sections") else 1)
           PY
           then
+            python .agents/skills/build-course-plan/scripts/build_plan.py --check
             python scripts/pipeline.py check
             python scripts/pipeline.py status
             # Мягкий режим: список непроверенных материалов виден, но сборка не
