@@ -585,16 +585,8 @@ def check_presentation(where: str, root: Path, source: Path, body: str, report: 
 
     built = root / 'presentations' / 'built'
     lesson_dir = built / where
-    if lesson_dir.exists():
-        if not (lesson_dir / 'index.html').exists():
-            report.error(where, 'в собранной презентации нет index.html')
-        pdfs = list(lesson_dir.glob('*.pdf'))
-        if not pdfs:
-            report.error(where, 'нет PDF презентации: печать не выполнялась')
-        else:
-            for pdf in pdfs:
-                if pdf.read_bytes()[:5] != b'%PDF-' or pdf.stat().st_size < 10 * 1024:
-                    report.error(where, f'{pdf.name}: пустой или подозрительно маленький PDF')
+    if lesson_dir.exists() and not (lesson_dir / 'board.excalidraw').exists():
+        report.error(where, 'в собранной презентации нет board.excalidraw')
 
 
 # --- main -----------------------------------------------------------------

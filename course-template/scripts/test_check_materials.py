@@ -215,6 +215,22 @@ class GateTest(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn('нет ни одной схемы', output)
 
+    def test_presentation_built_dir_requires_board(self) -> None:
+        built = self.root / 'presentations/built/1-l1'
+        built.mkdir(parents=True)
+        (built / 'board.excalidraw').write_text('{}', encoding='utf-8')
+        code, output = self.run_gate()
+        self.assertEqual(0, code, output)
+
+    def test_presentation_built_dir_without_board_fails(self) -> None:
+        built = self.root / 'presentations/built/1-l1'
+        built.mkdir(parents=True)
+        (built / 'index.html').write_text('<html></html>', encoding='utf-8')
+        (built / 'course.pdf').write_bytes(b'%PDF-' + b'x' * 20000)
+        code, output = self.run_gate()
+        self.assertEqual(1, code)
+        self.assertIn('board.excalidraw', output)
+
     def test_bureaucratic_prose_warns(self) -> None:
         path = self.root / 'course/chapter-01/practice-01.md'
         text = path.read_text(encoding='utf-8')

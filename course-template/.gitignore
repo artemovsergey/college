@@ -13,4 +13,6 @@ projects/**/obj/
 node_modules/
 presentations/*/dist/
 presentations/*/course.pdf
+presentations/built/*/index.html
+presentations/built/*/course.pdf
 docs/pipeline-run.json

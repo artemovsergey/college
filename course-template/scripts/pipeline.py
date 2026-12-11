@@ -681,12 +681,13 @@ def target_for_stage(stage: int) -> Target:
 
 
 def presentation_built_ok(lid: str) -> bool:
-    """Собраны ли обе формы презентации: HTML/PDF и доска Excalidraw."""
+    """Собрана ли доска Excalidraw — обязательный артефакт презентации.
+
+    HTML/PDF больше не собираются: основной формат — PPTX, доска — отдельный
+    материал. board.png и board.url опциональны и зависят от локального MCP.
+    """
     base = ROOT / "presentations" / "built" / lid
-    return all(
-        (base / name).exists()
-        for name in ("index.html", "course.pdf", "board.excalidraw", "board.png")
-    )
+    return (base / "board.excalidraw").exists()
 
 
 def presentation_state(lid: str, rel: str) -> tuple[str, str]:

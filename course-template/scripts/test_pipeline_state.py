@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import subprocess
@@ -559,6 +560,31 @@ class PipelineStateTest(unittest.TestCase):
         result = self.repo.run("run", "--yes")
         self.assertEqual(result.returncode, 2)
         self.assertIn("уже идёт", result.stdout + result.stderr)
+
+
+class PresentationBuiltTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        spec = importlib.util.spec_from_file_location("pipeline_under_test", PIPELINE)
+        self.pipeline = importlib.util.module_from_spec(spec)
+        sys.modules["pipeline_under_test"] = self.pipeline
+        spec.loader.exec_module(self.pipeline)
+        self.pipeline.ROOT = self.root
+
+    def test_board_is_enough(self) -> None:
+        built = self.root / "presentations" / "built" / "1-l1"
+        built.mkdir(parents=True)
+        (built / "board.excalidraw").write_text("{}", encoding="utf-8")
+        self.assertTrue(self.pipeline.presentation_built_ok("1-l1"))
+
+    def test_legacy_html_pdf_without_board_fails(self) -> None:
+        built = self.root / "presentations" / "built" / "1-l1"
+        built.mkdir(parents=True)
+        (built / "index.html").write_text("<html></html>", encoding="utf-8")
+        (built / "course.pdf").write_bytes(b"%PDF-" + b"x" * 20000)
+        self.assertFalse(self.pipeline.presentation_built_ok("1-l1"))
 
 
 if __name__ == "__main__":
