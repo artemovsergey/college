@@ -100,7 +100,7 @@ GitHub) → официальный источник в интернете → п
 | 4. План | `course-architect-agent` / `build-course-plan` | `course.yaml`, `ktp.yml`, заготовки, outcomes | `plan.yml`, `README.md`, `docs/plan-notes.md` | `build_plan.py --check` без E, расхождения с КТП объяснены, `build_readme.py --check` зелёный, методист по `course-plan` |
 | 5. Материалы | `content-agent` / скилл по `kind` | занятие из `plan.yml`, лекция-пререквизит | `course/**/*.md`, `solutions/practice-NN/`, `presentations/...` | `check_materials.py`, `exec_examples.py`, тесты эталона зелёные, методист по рубрике со шкалой, для практики — прогон `methodist-agent` (режим студента) |
 | 6. УМК | `methodist-agent` / `build_umk.py` + `umk-layout` | материалы, `plan.yml`, `ktp.yml`, `rp.md`, `ktp.md`, `templates/titlepage.md` | `dist/umk/umk.md`, `umk.docx`, приложения | `scripts/build_umk.py` без ERROR, титул заполнен, состав выпуска перечислен, методист по `umk-layout` |
-| 7. Публикация | CI / вручную | `dist/`, материалы Markdown | `dist/site/` (страницы курса), `dist/pdf/*.pdf`, `dist/umk/umk.pdf`, `dist/presentations/*.pptx`, `*.pdf` | `scripts/build_site.py` собирает сайт, `scripts/check_links.py` не находит битых ссылок, PPTX проходит `check_presentation_layout.py` |
+| 7. Публикация | CI / вручную | `dist/`, материалы Markdown | `dist/site/` (страницы курса), `dist/pdf/*.pdf`, `dist/umk/umk.pdf`, `dist/presentations/*.pptx`, `*.pdf` | `scripts/pipeline.py audit` без проблем, `scripts/build_site.py` собирает сайт, `scripts/check_links.py` не находит битых ссылок, PPTX проходит `check_presentation_layout.py` |
 
 ## Что нужно к какому этапу
 

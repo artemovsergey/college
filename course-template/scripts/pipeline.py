@@ -908,6 +908,7 @@ def target_for_stage(stage: int) -> Target:
             "Публикация сайта и PDF",
             reason or "публикация не собрана",
             gates=[
+                "python3 scripts/pipeline.py audit",
                 "python3 scripts/build_site.py --no-pdf",
                 "python3 scripts/check_links.py",
             ],

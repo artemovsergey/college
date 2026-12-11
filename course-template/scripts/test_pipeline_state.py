@@ -846,6 +846,10 @@ class ReportIdentityTest(unittest.TestCase):
             target = self.pipeline.target_for_stage(stage)
             self.assertEqual(key, getattr(target, "report_key", ""))
 
+    def test_publication_requires_strict_audit(self) -> None:
+        target = self.pipeline.target_for_stage(6)
+        self.assertIn("python3 scripts/pipeline.py audit", target.gates)
+
     def test_refresh_plan_rebuilds_stale_plan(self) -> None:
         self.write("course.yaml", """course:
   code: "МДК 01.03"

@@ -100,7 +100,7 @@ course-<slug>/
 | План | `methodist-agent`, рубрика `_shared/rubrics/course-plan.md` | часы сходятся с КТП и семестром, ID уникальны, пути занятий существуют, расхождения объяснены |
 | Материал | `methodist-agent`, рубрика `material-lecture` / `material-practice` / `material-presentation` + `scripts/check_materials.py` + `scripts/exec_examples.py` + прогон в режиме студента | оценки по шкале 1–5 не ниже порогов; стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
 | УМК | `methodist-agent`, рубрика `_shared/rubrics/umk-layout.md` + `scripts/build_umk.py` | титул заполнен, состав выпуска перечислен, приложения и источники на месте; сборка без ошибок |
-| Публикация | CI + `scripts/check_links.py` | сайт собран из тех же Markdown, PDF напечатан из сайта, битых локальных ссылок нет |
+| Публикация | CI + `scripts/pipeline.py audit` + `scripts/check_links.py` | все материалы проверены и привязаны к версии, сайт собран из тех же Markdown, PDF напечатан из сайта, битых локальных ссылок нет |
 | Утверждение | преподаватель + `scripts/pipeline.py approve` | РП, КТП и план утверждены, `object_sha` совпадает с текущим файлом |
 | Статусы | `scripts/pipeline.py audit` | ни одного материала в `unverified`, `rejected`, `stale` или `awaiting-student`: проверка привязана к версии текста |
 | Единство правил | `scripts/check_docs_drift.py` | рубрика не скопирована в агента или скилл, конфиги не разошлись, отчёты ссылаются на актуальную рубрику |
