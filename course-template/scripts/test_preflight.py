@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Тесты входного контроля preflight.py: перед РП, не перед этапом 1."""
+
+from __future__ import annotations
+
+import datetime as dt
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+GATE = Path(__file__).with_name("preflight.py")
+
+
+def write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+class PreflightTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.materials = self.root / "materials"
+        self.materials.mkdir()
+        write(self.root / "course.yaml", yaml.safe_dump({
+            "course": {
+                "code": "МДК 01.03",
+                "title": "Разработка мобильных приложений",
+                "specialty": "09.02.07",
+            }
+        }, allow_unicode=True))
+        write(self.root / "templates" / "rp-pm.docx", "docx")
+        self.write_normative([])
+
+    def write_normative(self, documents: list[dict]) -> None:
+        write(self.root / "syllabus" / "normative.yml", yaml.safe_dump(
+            {"documents": documents}, allow_unicode=True
+        ))
+
+    def add_doc(self, doc_id: str, title: str, file: str, **extra) -> dict:
+        write(self.root / file, "x" * 600)
+        doc = {
+            "id": doc_id,
+            "title": title,
+            "file": file,
+            "provenance": "repo",
+            "checked": dt.date.today().isoformat(),
+        }
+        doc.update(extra)
+        return doc
+
+    def run_gate(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(GATE), "--root", str(self.root),
+             "--materials-repo", str(self.materials), *args],
+            text=True,
+            capture_output=True,
+        )
+
+    def test_no_documents_blocks_rp_and_writes_report(self) -> None:
+        result = self.run_gate("--write")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("РП не начинается", result.stdout)
+        report = (self.root / "docs" / "preflight.md").read_text(encoding="utf-8")
+        self.assertIn("РП **не начинается**", report)
+
+    def test_full_set_passes(self) -> None:
+        docs = [
+            self.add_doc("fgos", "ФГОС 09.02.07", "syllabus/normative/fgos.txt"),
+            self.add_doc("uchebny-plan", "Учебный план", "syllabus/normative/uchebny-plan.docx"),
+        ]
+        self.write_normative(docs)
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("к РП можно приступать", result.stdout)
+
+    def test_missing_listed_file_blocks(self) -> None:
+        docs = [
+            self.add_doc("fgos", "ФГОС", "syllabus/normative/fgos.txt"),
+            self.add_doc("uchebny-plan", "Учебный план", "syllabus/normative/uchebny-plan.docx"),
+        ]
+        (self.root / "syllabus" / "normative" / "fgos.txt").unlink()
+        self.write_normative(docs)
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("не читается", result.stdout)
+
+    def test_internet_without_url_warns(self) -> None:
+        docs = [
+            self.add_doc("fgos", "ФГОС", "syllabus/normative/fgos.txt",
+                         provenance="internet"),
+            self.add_doc("uchebny-plan", "Учебный план", "syllabus/normative/uchebny-plan.docx"),
+        ]
+        self.write_normative(docs)
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("URL не записан", result.stdout)
+
+    def test_stale_date_warns(self) -> None:
+        docs = [
+            self.add_doc("fgos", "ФГОС", "syllabus/normative/fgos.txt",
+                         checked="2020-01-01"),
+            self.add_doc("uchebny-plan", "Учебный план", "syllabus/normative/uchebny-plan.docx"),
+        ]
+        self.write_normative(docs)
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("дней назад", result.stdout)
+
+    def test_materials_repo_hint(self) -> None:
+        write(self.materials / "Учебные планы" / "plan.docx", "docx")
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("есть планы", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

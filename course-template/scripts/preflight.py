@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Входной контроль перед этапом 1: чем мы располагаем и можно ли начинать РП.
+"""Входной контроль перед рабочей программой (РП): чем мы располагаем и можно ли начинать РП.
 
 Запуск из корня репозитория предмета:
     python3 scripts/preflight.py              # отчёт и вердикт
@@ -31,7 +31,7 @@ REPORT = ROOT / "docs" / "preflight.md"
 MATERIALS_REPO = Path("/home/user1/bb-workspace/college")
 STALE_DAYS = 180
 
-# Что нужно к этапу 1. id — смысл, а не имя файла: подойдёт любой документ с ним.
+# Что нужно к РП. id — смысл, а не имя файла: подойдёт любой документ с ним.
 NEEDED = [
     ("fgos", "ФГОС специальности", True, r"fgos|фгос"),
     ("uchebny-plan", "Учебный план группы", True, r"uchebny-plan|учебн\w*\s+план"),
@@ -204,7 +204,7 @@ ICON = {"ok": "✅", "warn": "⚠️", "error": "❌", "missing": "⬜"}
 def to_markdown(rows: list[dict], blockers: list[str]) -> str:
     meta = course()
     lines = [
-        "# Входной контроль перед этапом 1",
+        "# Входной контроль перед рабочей программой (РП)",
         "",
         f"**Курс:** {meta.get('code', '')} {meta.get('title', '')} · "
         f"{meta.get('specialty', '')}",
@@ -220,7 +220,7 @@ def to_markdown(rows: list[dict], blockers: list[str]) -> str:
         )
     lines += ["", "## Вердикт", ""]
     if blockers:
-        lines.append("Этап 1 **не начинается**. Не хватает:")
+        lines.append("РП **не начинается**. Не хватает:")
         lines += [f"- {item}" for item in blockers]
         lines += ["", "Порядок действий: искать в репозитории колледжа → спросить "
                       "преподавателя → искать официальный источник в интернете; "
@@ -231,18 +231,26 @@ def to_markdown(rows: list[dict], blockers: list[str]) -> str:
 
 
 def main() -> int:
+    global ROOT, MATERIALS_REPO, REPORT
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--root", default="", help="корень репозитория курса")
+    ap.add_argument("--materials-repo", default=str(MATERIALS_REPO),
+                    help="локальная копия репозитория колледжа")
     ap.add_argument("--write", action="store_true", help="обновить docs/preflight.md")
     args = ap.parse_args()
+    if args.root:
+        ROOT = Path(args.root).resolve()
+    MATERIALS_REPO = Path(args.materials_repo).resolve()
+    REPORT = ROOT / "docs" / "preflight.md"
 
     rows, blockers = build()
     for row in rows:
         print(f"{ICON[row['status']]} {row['kind']}: {row['where']} — {row['note']}")
     print()
     if blockers:
-        print(f"PREFLIGHT: этап 1 не начинается, не хватает {len(blockers)}: " + "; ".join(blockers))
+        print(f"PREFLIGHT: РП не начинается, не хватает {len(blockers)}: " + "; ".join(blockers))
     else:
-        print("PREFLIGHT: этап 1 можно начинать — обязательные документы на месте")
+        print("PREFLIGHT: к РП можно приступать — обязательные документы на месте")
 
     if args.write:
         REPORT.parent.mkdir(parents=True, exist_ok=True)
