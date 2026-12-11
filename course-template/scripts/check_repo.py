@@ -65,7 +65,7 @@ PLACEHOLDERS = {
 }
 SECRETS = re.compile(r"ghp_[A-Za-z0-9]{10,}|github_pat_[A-Za-z0-9_]{10,}|"
                      r"sk-[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----")
-SECRET_SCAN_SKIP = ("node_modules", "dist", ".git")
+SECRET_SCAN_SKIP = ("node_modules", "dist", ".git", "__pycache__")
 NORMATIVE_SKIP = ("scripts", "node_modules", "dist", ".git")
 
 ERRORS: list[str] = []

@@ -19,6 +19,8 @@ jobs:
   build:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
+    outputs:
+      has_materials: ${{ steps.materials.outputs.has_materials }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,29 +32,36 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y pandoc
           pip install pyyaml
-      - name: Require material sections
+      - name: Check material sections
+        id: materials
         run: |
-          python - <<'PY'
+          HAS=$(python - <<'PY'
           import pathlib
-          import sys
 
           import yaml
 
           data = yaml.safe_load(pathlib.Path("plan.yml").read_text(encoding="utf-8")) or {}
-          if not data.get("sections"):
-              print("plan.yml пуст — публиковать нечего; сначала соберите материалы")
-              sys.exit(1)
+          print("true" if data.get("sections") else "false")
           PY
+          )
+          echo "has_materials=$HAS" >> "$GITHUB_OUTPUT"
+          if [ "$HAS" != "true" ]; then
+            echo "plan.yml пуст — публиковать нечего; сборка сайта пропущена"
+          fi
       - name: Build site
+        if: steps.materials.outputs.has_materials == 'true'
         run: python scripts/build_site.py --no-pdf
       - name: Check links
+        if: steps.materials.outputs.has_materials == 'true'
         run: python scripts/check_links.py
       - uses: actions/upload-pages-artifact@v3
+        if: steps.materials.outputs.has_materials == 'true'
         with:
           path: dist/site
 
   deploy:
     needs: build
+    if: needs.build.outputs.has_materials == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

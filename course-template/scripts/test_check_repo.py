@@ -187,6 +187,16 @@ documents:
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn(".agents/note.md", result.stdout)
 
+    def test_pycache_is_not_scanned_for_secrets(self) -> None:
+        write(
+            self.root / "scripts" / "__pycache__" / "cached.pyc",
+            "token: ghp_" + "a" * 20 + "\n",
+        )
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("мусор сборки", result.stdout)
+        self.assertNotIn("похоже на секрет", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
