@@ -94,9 +94,12 @@ description: Создаёт репозиторий нового предмета
    заменить дефисом.
 4. **Создать каталог.** Если целевой путь уже существует, не перезаписывать:
    спросить, что делать.
-5. **Скопировать шаблон без мусора.**
+5. **Скопировать шаблон без мусора.** Шаблон ищется в корне текущего
+   git-репозитория; если он лежит отдельно, задайте `COURSE_TEMPLATE` или
+   `COLLEGE_REPO`.
    ```bash
-   TEMPLATE=/home/user1/bb-workspace/college/course-template
+   TEMPLATE="${COURSE_TEMPLATE:-${COLLEGE_REPO:-$(git rev-parse --show-toplevel)}/course-template}"
+   test -d "$TEMPLATE" || { echo "course-template not found: $TEMPLATE" >&2; exit 1; }
    TARGET=<ответ на вопрос 8; по умолчанию ~/bb-workspace/<slug>>
    test -e "$TARGET" && { echo "target exists"; exit 1; }
    cp -a "$TEMPLATE" "$TARGET"

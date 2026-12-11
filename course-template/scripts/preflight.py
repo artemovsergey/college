@@ -5,6 +5,10 @@
     python3 scripts/preflight.py              # отчёт и вердикт
     python3 scripts/preflight.py --write      # плюс обновить docs/preflight.md
 
+Локальная копия репозитория колледжа по умолчанию — соседний каталог
+`college` (для шаблона — его родитель). Путь можно задать `--materials-repo`
+или переменной `COLLEGE_REPO`.
+
 Три источника, три пометки в `syllabus/normative.yml`:
 
 - `provenance: repo`     — взято из репозитория колледжа (шаблоны, планы, акты);
@@ -20,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
 import re
 import sys
 from pathlib import Path
@@ -28,8 +33,21 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 REPORT = ROOT / "docs" / "preflight.md"
-MATERIALS_REPO = Path("/home/user1/bb-workspace/college")
 STALE_DAYS = 180
+
+
+def default_materials_repo(root: Path) -> Path:
+    """Локальная копия репозитория колледжа: env, соседний каталог или шаблон."""
+    env = os.environ.get("COLLEGE_REPO")
+    if env:
+        return Path(env).expanduser().resolve()
+    # Сам шаблон лежит внутри репозитория колледжа, поэтому его корень — parent.
+    if root.name == "course-template":
+        return root.parent
+    return root.parent / "college"
+
+
+MATERIALS_REPO = default_materials_repo(ROOT)
 
 # Что нужно к РП. id — смысл, а не имя файла: подойдёт любой документ с ним.
 NEEDED = [
@@ -269,13 +287,16 @@ def main() -> int:
     global ROOT, MATERIALS_REPO, REPORT
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--root", default="", help="корень репозитория курса")
-    ap.add_argument("--materials-repo", default=str(MATERIALS_REPO),
-                    help="локальная копия репозитория колледжа")
+    ap.add_argument("--materials-repo", default="",
+                    help="локальная копия репозитория колледжа (по умолчанию — соседний college или COLLEGE_REPO)")
     ap.add_argument("--write", action="store_true", help="обновить docs/preflight.md")
     args = ap.parse_args()
     if args.root:
         ROOT = Path(args.root).resolve()
-    MATERIALS_REPO = Path(args.materials_repo).resolve()
+    MATERIALS_REPO = (
+        Path(args.materials_repo).expanduser().resolve()
+        if args.materials_repo else default_materials_repo(ROOT)
+    )
     REPORT = ROOT / "docs" / "preflight.md"
 
     rows, blockers = build()

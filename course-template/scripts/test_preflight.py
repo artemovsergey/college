@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
 import subprocess
 import sys
 import tempfile
@@ -157,6 +158,46 @@ class PreflightTest(unittest.TestCase):
         result = self.run_gate()
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("есть планы", result.stdout)
+
+    def test_default_materials_repo_is_sibling_college(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            course = base / "course"
+            write(course / "course.yaml", yaml.safe_dump({
+                "course": {"code": "МДК 01.03", "title": "Курс", "specialty": "09.02.07"}
+            }, allow_unicode=True))
+            write(course / "templates" / "rp-pm.docx", "docx")
+            write(course / "syllabus" / "normative.yml", "documents: []\n")
+            write(base / "college" / "Учебные планы" / "sibling-plan-xyz.docx", "docx")
+            result = subprocess.run(
+                [sys.executable, str(GATE), "--root", str(course)],
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn("sibling-plan-xyz.docx", result.stdout)
+
+    def test_materials_repo_can_come_from_env(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            course = base / "course"
+            write(course / "course.yaml", yaml.safe_dump({
+                "course": {"code": "МДК 01.03", "title": "Курс", "specialty": "09.02.07"}
+            }, allow_unicode=True))
+            write(course / "templates" / "rp-pm.docx", "docx")
+            write(course / "syllabus" / "normative.yml", "documents: []\n")
+            materials = base / "materials"
+            write(materials / "Учебные планы" / "env-plan-xyz.docx", "docx")
+            env = os.environ.copy()
+            env["COLLEGE_REPO"] = str(materials)
+            result = subprocess.run(
+                [sys.executable, str(GATE), "--root", str(course)],
+                text=True,
+                capture_output=True,
+                env=env,
+            )
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn("env-plan-xyz.docx", result.stdout)
 
 
 if __name__ == "__main__":
