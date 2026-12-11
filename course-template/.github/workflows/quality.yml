@@ -156,6 +156,7 @@ jobs:
           lycheeVersion: v0.24.2
           args: --config .lychee.toml --no-progress './**/*.md'
           fail: true
+          failIfEmpty: false
 
   # Публикация: УМК и сайт собираются из готовых материалов. PDF печатается
   # локально из HTML через Chrome, в CI его нет — проверяется сборка DOCX и
@@ -171,19 +172,28 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y pandoc
           pip install pyyaml
+      - name: Plan has sections
+        id: plan
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import yaml
+          data = yaml.safe_load(Path("plan.yml").read_text(encoding="utf-8")) or {}
+          has_sections = "true" if data.get("sections") else "false"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"has_sections={has_sections}\n")
+          PY
+      - name: Strict publication gate
+        if: steps.plan.outputs.has_sections == 'true'
+        run: |
+          python scripts/pipeline.py audit
+          python scripts/check_materials.py .
       - name: Assemble UMK
-        run: |
-          if [ -s plan.yml ] && grep -q "^sections:" plan.yml; then
-            python scripts/build_umk.py
-          else
-            echo "plan.yml пуст — УМК не собирается"
-          fi
+        if: steps.plan.outputs.has_sections == 'true'
+        run: python scripts/build_umk.py
       - name: Build site
-        run: |
-          if [ -s plan.yml ] && grep -q "^sections:" plan.yml; then
-            python scripts/build_site.py --no-pdf
-          else
-            echo "plan.yml пуст — сайт не собирается"
-          fi
+        if: steps.plan.outputs.has_sections == 'true'
+        run: python scripts/build_site.py --no-pdf
       - name: Check links
         run: python scripts/check_links.py

@@ -1,15 +1,9 @@
 name: pages
 
-# Публикация сайта курса на GitHub Pages: собирается тот же `dist/site`, что и
-# локально, поэтому страница в интернете и PDF — из одного источника.
-#
-# Чтобы работало, в настройках репозитория: Settings → Pages → Source:
-# «GitHub Actions». Пока источник не переключён, job deploy будет красным — это
-# не поломка сборки, а невключённая публикация.
-
 on:
-  push:
-    branches: [main, master]
+  workflow_run:
+    workflows: ["quality"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -19,13 +13,16 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -33,15 +30,21 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y pandoc
           pip install pyyaml
-      - name: Build site
+      - name: Require material sections
         run: |
-          if [ -s plan.yml ] && grep -q "^sections:" plan.yml; then
-            python scripts/build_site.py --no-pdf
-          else
-            echo "plan.yml пуст — публиковать нечего"
-            mkdir -p dist/site
-            printf '<!doctype html><meta charset="utf-8"><title>Курс ещё не собран</title><p>Материалов пока нет.' > dist/site/index.html
-          fi
+          python - <<'PY'
+          import pathlib
+          import sys
+
+          import yaml
+
+          data = yaml.safe_load(pathlib.Path("plan.yml").read_text(encoding="utf-8")) or {}
+          if not data.get("sections"):
+              print("plan.yml пуст — публиковать нечего; сначала соберите материалы")
+              sys.exit(1)
+          PY
+      - name: Build site
+        run: python scripts/build_site.py --no-pdf
       - name: Check links
         run: python scripts/check_links.py
       - uses: actions/upload-pages-artifact@v3

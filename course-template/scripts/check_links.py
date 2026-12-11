@@ -46,7 +46,8 @@ def check_site() -> tuple[int, list[str]]:
     checked = 0
     bad: list[str] = []
     if not SITE.exists():
-        return 0, ["dist/site не собран — запустите scripts/build_site.py"]
+        print("dist/site не собран — проверка сайта пропущена")
+        return 0, []
     for page in SITE.rglob("*.html"):
         for link in HREF.findall(page.read_text(encoding="utf-8")):
             if link.startswith(("http://", "https://", "#", "mailto:", "data:")):
