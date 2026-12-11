@@ -308,10 +308,17 @@ def lesson_state(
             return "awaiting-student", (
                 f"{runs[-1].name}: прогон без frontmatter — неясно, прошёл ли студент"
             )
+        run_reviewer = str(run_head.get("reviewer", "")).strip()
+        if not TRUSTED_REVIEWER.search(run_reviewer):
+            return "awaiting-student", f"{runs[-1].name}: прогон не от методиста"
         if run_verdict not in OK_VERDICTS:
             return "awaiting-student", f"{runs[-1].name}: студент не прошёл практику"
         run_sha = str(run_head.get("object_sha", "")).strip()
-        if run_sha and run_sha != file_sha(material):
+        if not run_sha:
+            return "awaiting-student", (
+                f"{runs[-1].name}: нет object_sha — прогон не привязан к версии"
+            )
+        if run_sha != file_sha(material):
             return "awaiting-student", (
                 f"{runs[-1].name}: практика изменилась после прогона студента"
             )
@@ -2051,7 +2058,7 @@ def _run_loop(
                             "after": after_sha,
                         }
                     )
-                    write_feedback(target, attempt, last_reason, evidence)
+                    feedback = write_feedback(target, attempt, last_reason, evidence)
                     print(f"НЕ ПРОЙДЕНО: {last_reason}")
                     print(f"Замечания: {feedback.relative_to(ROOT)}")
                     if once:
@@ -2060,6 +2067,8 @@ def _run_loop(
 
         if target.review:
             report_path = next_report_path(target.report_stem)
+            material = ROOT / target.object if target.object else None
+            before_sha = file_sha(material) if material and material.is_file() else ""
             write_run_state(
                 phase="review",
                 stage=target.stage,
@@ -2086,6 +2095,26 @@ def _run_loop(
                 }
             )
             evidence += f"\nmethodist-agent: {output[-3000:]}"
+            after_sha = file_sha(material) if material and material.is_file() else ""
+            if before_sha and after_sha != before_sha:
+                last_reason = "методист изменил материал во время проверки — отчёт недействителен"
+                evidence += "\n[review-mutation] материал изменён методистом"
+                journal(
+                    {
+                        "event": "review-mutation",
+                        "target": key,
+                        "stage": target.stage,
+                        "attempt": attempt,
+                        "before": before_sha,
+                        "after": after_sha,
+                    }
+                )
+                feedback = write_feedback(target, attempt, last_reason, evidence)
+                print(f"НЕ ПРОЙДЕНО: {last_reason}")
+                print(f"Замечания: {feedback.relative_to(ROOT)}")
+                if once:
+                    return 1
+                continue
 
         done, reason = target_done(target)
         return_to = report_return_to(target)
@@ -2152,9 +2181,16 @@ def student_run_ok(target: Target) -> tuple[bool, str]:
     verdict = str(head.get("verdict", "")).strip().lower()
     if verdict not in OK_VERDICTS:
         return False, f"{runs[-1].name}: студент не прошёл"
+    reviewer = str(head.get("reviewer", "")).strip()
+    if not TRUSTED_REVIEWER.search(reviewer):
+        return False, f"{runs[-1].name}: прогон не от методиста"
     declared = str(head.get("object_sha", "")).strip()
     material = ROOT / target.object
-    if declared and material.exists() and declared != file_sha(material):
+    if not declared:
+        return False, f"{runs[-1].name}: нет object_sha — прогон не привязан к версии"
+    if not material.exists():
+        return False, f"{target.object}: материала нет"
+    if declared != file_sha(material):
         return False, f"{runs[-1].name}: практика изменилась после прогона"
     return True, ""
 

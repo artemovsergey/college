@@ -12,6 +12,27 @@ permissions:
   - action: edit
     resource: "**/.env"
     effect: deny
+  - action: edit
+    resource: "plan.yml"
+    effect: deny
+  - action: edit
+    resource: "course/**"
+    effect: deny
+  - action: edit
+    resource: "scripts/**"
+    effect: deny
+  - action: edit
+    resource: ".github/**"
+    effect: deny
+  - action: edit
+    resource: "presentations/**"
+    effect: deny
+  - action: edit
+    resource: "docs/student-run*.md"
+    effect: deny
+  - action: edit
+    resource: "docs/*-recheck*.md"
+    effect: deny
   - action: shell
     resource: "*"
     effect: allow

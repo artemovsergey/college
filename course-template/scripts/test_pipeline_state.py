@@ -166,7 +166,7 @@ class PipelineStateTest(unittest.TestCase):
         self.repo.write(
             "docs/student-run-1-p1.md",
             "---\nobject: course/chapter-01/practice-01.md\nverdict: да\n"
-            f"object_sha: {sha(PRACTICE)}\nreviewer: student-agent\n---\n\nПрошёл.\n",
+            f"object_sha: {sha(PRACTICE)}\nreviewer: methodist-agent\n---\n\nПрошёл.\n",
         )
         self.assertEqual(self.repo.states()["1-p1"], "reviewed")
 
@@ -178,7 +178,31 @@ class PipelineStateTest(unittest.TestCase):
         self.repo.write(
             "docs/student-run-1-p1.md",
             "---\nobject: course/chapter-01/practice-01.md\nverdict: да\n"
-            f"object_sha: {sha(PRACTICE + 'старое')}\nreviewer: student-agent\n---\n",
+            f"object_sha: {sha(PRACTICE + 'старое')}\nreviewer: methodist-agent\n---\n",
+        )
+        self.assertEqual(self.repo.states()["1-p1"], "awaiting-student")
+
+    def test_student_run_from_wrong_reviewer_does_not_count(self) -> None:
+        self.repo.write(
+            "docs/practice-01-review.md",
+            report("да", "course/chapter-01/practice-01.md", sha(PRACTICE)),
+        )
+        self.repo.write(
+            "docs/student-run-1-p1.md",
+            "---\nobject: course/chapter-01/practice-01.md\nverdict: да\n"
+            f"object_sha: {sha(PRACTICE)}\nreviewer: student-agent\n---\n",
+        )
+        self.assertEqual(self.repo.states()["1-p1"], "awaiting-student")
+
+    def test_student_run_without_sha_does_not_count(self) -> None:
+        self.repo.write(
+            "docs/practice-01-review.md",
+            report("да", "course/chapter-01/practice-01.md", sha(PRACTICE)),
+        )
+        self.repo.write(
+            "docs/student-run-1-p1.md",
+            "---\nobject: course/chapter-01/practice-01.md\nverdict: да\n"
+            "reviewer: methodist-agent\n---\n",
         )
         self.assertEqual(self.repo.states()["1-p1"], "awaiting-student")
 
@@ -277,7 +301,7 @@ class PipelineStateTest(unittest.TestCase):
         self.repo.write(
             "docs/student-run-1-p1.md",
             "---\nobject: course/chapter-01/practice-01.md\nverdict: да\n"
-            f"object_sha: {sha(PRACTICE)}\nreviewer: student-agent\n---\n",
+            f"object_sha: {sha(PRACTICE)}\nreviewer: methodist-agent\n---\n",
         )
         result = self.repo.run("audit")
         self.assertEqual(result.returncode, 0, result.stdout)
