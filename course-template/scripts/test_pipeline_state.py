@@ -694,6 +694,26 @@ class ReportIdentityTest(unittest.TestCase):
         )
         self.assertEqual("rejected", state)
 
+    def test_reviewer_substring_does_not_count(self) -> None:
+        self.write(
+            "docs/practice-01-review.md",
+            report(
+                "да",
+                "course/chapter-01/practice-01.md",
+                sha(PRACTICE),
+                reviewer="не methodist",
+            ),
+        )
+        state, _ = self.pipeline.lesson_state(
+            "1-p1",
+            "course/chapter-01/practice-01.md",
+            "practice",
+            False,
+            True,
+            "",
+        )
+        self.assertEqual("unverified", state)
+
     def test_after_fixes_verdict_requires_rework(self) -> None:
         self.write(
             "docs/reviews/1-l1/review.md",

@@ -71,7 +71,9 @@ OK_VERDICTS = ("да", "ok", "yes", "прошёл", "прошла")
 # Проверяющий — независимая роль. Отчёт исполнителя («закрыл свои же находки»)
 # не переводит материал в reviewed: это и есть то ложное зелёное, из-за которого
 # ревью перестаёт что-либо значить.
-TRUSTED_REVIEWER = re.compile(r"methodist|методист", re.I)
+TRUSTED_REVIEWER = re.compile(
+    r"^(?:methodist(?:-agent)?|методист(?:-агент)?)$", re.I
+)
 REVIEW_FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 APPROVALS_FILE = "docs/approvals.yml"
 APPROVAL_OBJECTS = {
@@ -2008,7 +2010,7 @@ def builder_prompt(target: Target, agent: str, skill: str) -> str:
 def student_prompt(target: Target) -> str:
     return "\n".join(
         [
-            f"Пройди практику `{target.object}` буквально по тексту, как студент 3 курса.",
+            f"Пройди практику `{target.object}` буквально по тексту, как студент.",
             "Работай в чистом каталоге, без лекции и эталона.",
             f"Не изменяй материалы курса: `{target.object}`, `course/**`, "
             "`solutions/**` и `plan.yml` только читай. Если шаг не проходит — "
@@ -2020,7 +2022,7 @@ def student_prompt(target: Target) -> str:
             "---",
             f"object: {target.object}",
             "verdict: да | нет",
-            "reviewer: student-agent",
+            "reviewer: methodist-agent",
             f"object_sha: <вывод python3 scripts/pipeline.py sha {target.object}>",
             "reviewed_at: <дата>",
             "---",
