@@ -23,6 +23,8 @@ jobs:
           python scripts/test_check_materials.py
           python scripts/test_exec_examples.py
           python scripts/test_presentation_visual.py
+          python scripts/test_check_repo.py
+          python scripts/test_preflight.py
       - name: Agents have explicit model
         run: python scripts/check_agents.py --expect opencode-go/deepseek-v4.1-flash
       # Один стандарт — одно место: копия рубрики в агенте или разошедшийся
@@ -136,9 +138,8 @@ jobs:
             echo "Собранных HTML-презентаций нет — проверка пропущена"
           fi
 
-  # Входной контроль: перед этапом 1 проверяем, что документы на месте и
-  # читаются, а если РП и КТП уже есть — что КТП не разошёлся с РП.
-  # На шаблоне (repo_slug mdk0000) проверка пропускается: там документов ещё нет.
+  # Входной контроль перед РП: ФГОС, учебный план и шаблон РП нужны
+  # к рабочей программе, а не к этапу 1.
   preflight:
     runs-on: ubuntu-latest
     steps:
@@ -148,19 +149,24 @@ jobs:
           python-version: "3.12"
       - name: Install deps
         run: pip install pyyaml
-      - name: Input check before stage 1
+      - name: Input check before RP
         run: |
-          if grep -q 'mdk0000' course.yaml; then
-            echo "Шаблон без курса — входной контроль пропущен"
-          else
+          if grep -q '^course:' syllabus/rp.yml; then
             python scripts/preflight.py
+          else
+            echo "РП ещё нет — входной контроль пропущен"
           fi
       - name: KTP matches RP
-        run: python scripts/check_ktp.py
-      - name: Repository gates of stage 0
+        run: |
+          if grep -q '^course:' syllabus/rp.yml; then
+            python scripts/check_ktp.py
+          else
+            echo "РП ещё нет — сверка КТП пропущена"
+          fi
+      - name: Repository gates of stage 1
         run: |
           if grep -q 'mdk0000' course.yaml; then
-            echo "Шаблон — ворота этапа 0 пропущены"
+            echo "Шаблон — ворота этапа 1 пропущены"
           else
             python scripts/check_repo.py
           fi
