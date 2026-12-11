@@ -22,7 +22,7 @@ description: Собирает презентацию к лекции — оди�
 
 ## Формат
 
-Один файл `presentations/chapter-NN/presentation-NN.md`. Слайды через `---`.
+Один файл `course/chapter-NN/presentation-NN.md`. Слайды через `---`.
 Первый заголовок `#`, остальные `##`. Подзаголовок — строка после `#`.
 Заметки `<!-- notes: ... -->` в конце слайда.
 
@@ -56,7 +56,7 @@ description: Собирает презентацию к лекции — оди�
 - Рендер: собрать PPTX/PDF выбранным инструментом, прогнать
   `python3 scripts/check_presentation_layout.py dist` (переполнение, вылет за границы,
   мелкий кегль) и просмотреть глазами.
-  Сборка: `python tools/render_presentation.py --input presentations/chapter-NN/presentation-NN.md --out dist/presentations` (интерпретатор `.venv`). Проверить PDF глазами.
+  Сборка: `python tools/render_presentation.py --input course/chapter-NN/presentation-NN.md --out dist/presentations` (интерпретатор `.venv`). Проверить PDF глазами.
 
 ## Запреты
 

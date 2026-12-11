@@ -614,14 +614,25 @@ def review_ready(object_rel: str, stem: str, key: str = "") -> tuple[bool, str]:
 
 
 def repo_ready() -> tuple[bool, str]:
-    if not (ROOT / "course.yaml").exists():
-        return False, "нет course.yaml"
-    normative = load("syllabus/normative.yml")
-    if not (normative.get("documents") or []):
-        return False, "нет реестра нормативных документов"
-    if not list((ROOT / "templates").glob("rp-*.docx")):
-        return False, "нет шаблона РП в templates/"
-    return True, ""
+    """Этап 1 закрыт ровно тогда, когда его ворота check_repo.py зелёные."""
+    checker = Path(__file__).resolve().with_name("check_repo.py")
+    if not checker.exists():
+        return False, f"нет ворот {checker}"
+    result = subprocess.run(
+        [sys.executable, str(checker), "--root", str(ROOT)],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode == 0:
+        return True, ""
+    errors = [
+        line.removeprefix("ERROR: ").strip()
+        for line in (result.stdout + result.stderr).splitlines()
+        if line.startswith("ERROR: ")
+    ]
+    detail = "; ".join(errors[:3]) or "check_repo.py завершился с ошибкой"
+    return False, detail
 
 
 def stage1_ready() -> tuple[bool, str]:

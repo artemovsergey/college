@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import subprocess
 import sys
 import tempfile
@@ -188,6 +189,18 @@ class GateTest(unittest.TestCase):
         code, output = self.run_gate()
         self.assertEqual(1, code)
         self.assertIn('нет блока', output)
+
+    def test_presentation_fallback_is_next_to_lecture(self) -> None:
+        spec = importlib.util.spec_from_file_location("materials_under_test", GATE)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["materials_under_test"] = module
+        spec.loader.exec_module(module)
+        path = module.presentation_path(
+            self.root, {"file": "course/chapter-01/lecture-01.md"}
+        )
+        self.assertEqual(
+            self.root / "course/chapter-01/presentation-01.md", path
+        )
 
     def test_presentation_without_notes_fails(self) -> None:
         path = self.root / 'presentations/chapter-01/presentation-01.md'

@@ -73,7 +73,7 @@ prerequisites: []
 outcomes: [ПК 1.1, ОК 02]
 sources: [dotnet-introduction]
 file: course/chapter-01/lecture-01.md
-presentation: presentations/chapter-01/presentation-01.md
+presentation: course/chapter-01/presentation-01.md
 planned: false
 ---
 

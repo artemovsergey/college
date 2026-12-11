@@ -48,8 +48,8 @@ CLI делает PNG/SVG/PDF/PPTX/MP4. Никаких «нарисованных
 | Процесс, sequence, ER | Mermaid | D2 | draw.io XML |
 | Архитектура, слои, deployment | D2 | Mermaid | PlantUML по умолчанию |
 | Объяснение, доска, скетч | Excalidraw | SVG | tldraw без лицензии |
-| Слайды в браузере | HTML/CSS/JS | Slidev | случайный генератор презентаций |
-| Печатный конспект | Typst | Pandoc → DOCX | — |
+| Слайды | Markdown + python-pptx (`tools/render_presentation.py`) | PPTX и PDF через LibreOffice | Slidev, Marp |
+| Печатный конспект | Markdown → DOCX (Pandoc) | методичка и быстрый DOCX | Typst |
 | Графики по данным | Vega-Lite | matplotlib | график без данных |
 | Скриншоты web/API | Playwright | shot-scraper | «нарисованный» интерфейс |
 | Скриншоты терминала | xterm/ffmpeg или VHS | freeze | текст «как в терминале» |
@@ -68,16 +68,16 @@ CLI делает PNG/SVG/PDF/PPTX/MP4. Никаких «нарисованных
 | Простые схемы | Mermaid (`.mmd`) | flowchart, sequence, ER, state | Kroki |
 | Архитектура | D2 (`.d2`) | слои API, БД, клиенты, deployment | Mermaid |
 | Концепт-доски | Excalidraw (`.excalidraw`) | объяснение, рукописный стиль, доска | SVG |
-| Слайды | HTML/CSS/JS | автономная колода, клавиши, PDF | Slidev, Marp |
-| Печать и конспект | Typst | A4-конспект, методичка, быстрый PDF | Pandoc → DOCX |
+| Слайды | Markdown + python-pptx | PPTX, PDF через LibreOffice | Slidev, Marp |
+| Печать и конспект | Markdown → DOCX (Pandoc) | A4-конспект, методичка, быстрый DOCX | Typst |
 | Графики | Vega-Lite (JSON + CSV) | воспроизводимые данные, оси, единицы | matplotlib |
 | Скриншоты web | Playwright | Swagger, React, сайт курса | shot-scraper |
 | Скриншоты терминала | VHS (`.tape`) | реальный `dotnet`, `psql`, `git` | xterm + ffmpeg |
 | Desktop-клиент | Xvfb + ffmpeg | окно без физического дисплея | Avalonia headless |
 | Мобильное | Expo web | проверка без устройства | Maestro при наличии устройства |
 | Анимации | SVG + ffmpeg | 1–2 технических explainer | Manim, Remotion |
-| Редактируемый PPTX | PptxGenJS | если нужен PowerPoint | Slidev `pptx` |
-| Документы колледжа | Pandoc | DOCX/PPTX из Markdown | LibreOffice |
+| Редактируемый PPTX | python-pptx | если нужен PowerPoint | PptxGenJS, Slidev `pptx` |
+| Документы колледжа | Pandoc | DOCX из Markdown | LibreOffice |
 
 ### Что не берём в ядро
 
@@ -120,7 +120,7 @@ CLI делает PNG/SVG/PDF/PPTX/MP4. Никаких «нарисованных
 
 - лекция: объяснение, схема процесса/архитектуры, код, проверка понимания;
 - практика: шаги с командами, реальный вывод, скриншоты, тесты, критерии, эталон;
-- презентация: исходник слайдов, заметки, PDF или доска;
+- презентация: исходник слайдов, заметки, PPTX/PDF или доска;
 - исходники схем и скриншотов в Git;
 - отчёт: что сработало, что нет, что меняем в пайплайне.
 

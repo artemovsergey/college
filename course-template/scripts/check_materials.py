@@ -525,7 +525,7 @@ def presentation_path(root: Path, lesson: dict) -> Path | None:
         return None
     source_path = Path(source)
     name = source_path.stem.replace('lecture-', 'presentation-') + '.md'
-    return root / 'presentations' / source_path.parent.name / name
+    return root / source_path.parent / name
 
 
 def check_presentation(where: str, root: Path, source: Path, body: str, report: Report, required: bool) -> None:

@@ -50,7 +50,7 @@ DOCX, PDF, PPTX, сайт и LMS JSON — производные артефак�
 | Агент | Роль |
 |---|---|
 | `course-architect-agent` | репозиторий, РП, КТП, `plan.yml`, README |
-| `content-agent` | лекции, практики, самостоятельные, презентации, HTML, доски |
+| `content-agent` | лекции, практики, самостоятельные, презентации, доски |
 | `methodist-agent` | проверка по рубрикам и слепой прогон практики |
 
 Проверка — `python3 scripts/check_agents.py`; она же запускается в CI.
@@ -273,8 +273,9 @@ python3 scripts/pipeline.py sha course/chapter-01/lecture-01.md
   план, резюме и вопросы; заголовок-утверждение, ≤6 пунктов и 70 слов, код
   ≤12 строк, заметки на каждом слайде. Визуал — там,
   где он объясняет связь; квоты нет, но схемы лекции в презентацию попадают.
-- Презентация собирается в Markdown и PPTX, доска Excalidraw — из того же
-  `presentation-NN.md` (`build-presentation-board`, `scripts/build_board.py`).
+- Презентация собирается в Markdown (`course/chapter-NN/presentation-NN.md`) и
+  PPTX, доска Excalidraw — из того же `presentation-NN.md` (`build-presentation-board`,
+  `scripts/build_board.py`).
   Доска кладёт в `presentations/built/<id>/` файлы `board.excalidraw`,
   `board.png` и `board.url`. Для растеризации схем в доске нужен
   `rsvg-convert` (`librsvg2-bin`); без него SVG встраивается как есть с

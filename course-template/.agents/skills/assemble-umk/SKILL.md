@@ -15,8 +15,7 @@ description: Собирает УМК по МДК/ПМ из готовых мат
 
 - `course.yaml`, `plan.yml`, `syllabus/ktp.yml`;
 - `syllabus/rp.md`, `rp.docx`, `ktp.md`, `ktp.docx`;
-- `course/**/*.md` — лекции, практики, самостоятельные работы;
-- `presentations/**/*.md` — презентации;
+- `course/**/*.md` — лекции, практики, самостоятельные работы, презентации;
 - `solutions/practice-NN/` — эталоны и тесты;
 - `docs/*-review.md`, `docs/reviews/**` — отчёты проверок;
 - `syllabus/normative.yml`, `sources.yml`, `outcomes.yml`;

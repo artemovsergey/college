@@ -772,6 +772,24 @@ class ReportIdentityTest(unittest.TestCase):
             target = self.pipeline.target_for_stage(stage)
             self.assertEqual(key, getattr(target, "report_key", ""))
 
+    def test_repo_ready_uses_check_repo_gate(self) -> None:
+        self.write("course.yaml", """course:
+  code: "МДК 01.03"
+  title: "Курс"
+  specialty: "09.02.07"
+  module: "ПМ.01"
+  repo_slug: "mdk0103"
+hours:
+  total: 4
+  theory: 2
+  practice: 2
+""")
+        self.write("syllabus/normative.yml", "documents:\n  - id: fgos\n    file: syllabus/normative/fgos.txt\n")
+        self.write("syllabus/normative/fgos.txt", "ФГОС")
+        self.write("templates/rp-pm.docx", "docx")
+        # Старые проверки repo_ready проходят, но check_repo.py требует структуру.
+        self.assertFalse(self.pipeline.repo_ready()[0])
+
     def test_site_uses_rejected_status(self) -> None:
         self.write(
             "docs/lecture-01-review.md",

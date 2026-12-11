@@ -2,7 +2,7 @@
 rubric: material-presentation
 version: 1
 updated: 2026-12-01
-applies_to: course/**/presentation-*.md, presentations/**
+applies_to: course/**/presentation-*.md
 ---
 
 # Рубрика «Презентация»
