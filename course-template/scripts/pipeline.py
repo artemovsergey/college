@@ -83,7 +83,7 @@ STAGE_TITLES = {
     5: "УМК",
     6: "публикация",
 }
-STAGE_KEYS = {0: "repo", 1: "rp", 2: "ktp", 3: "plan", 5: "umk", 6: "publish"}
+STAGE_KEYS = {0: "repo", 1: "rp", 2: "ktp", 3: "plan", 4: "materials", 5: "umk", 6: "publish"}
 
 
 def stage_no(stage: int | None) -> str:
@@ -651,6 +651,16 @@ def target_for_stage(stage: int) -> Target:
                 "python3 .agents/skills/build-course-plan/scripts/build_plan.py --check",
                 "python3 scripts/pipeline.py check",
             ],
+        )
+    if stage == 4:
+        target = material_target()
+        if target is not None:
+            return target
+        return Target(
+            4,
+            "materials",
+            "Материалы занятий",
+            "нет незавершённых материалов",
         )
     if stage == 5:
         ok, reason = stage5_ready()

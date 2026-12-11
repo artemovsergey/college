@@ -573,6 +573,13 @@ class PresentationBuiltTest(unittest.TestCase):
         spec.loader.exec_module(self.pipeline)
         self.pipeline.ROOT = self.root
 
+    def test_stage_keys_has_materials(self) -> None:
+        self.assertEqual("materials", self.pipeline.STAGE_KEYS[4])
+
+    def test_target_for_stage_materials(self) -> None:
+        target = self.pipeline.target_for_stage(4)
+        self.assertEqual(4, target.stage)
+
     def test_board_is_enough(self) -> None:
         built = self.root / "presentations" / "built" / "1-l1"
         built.mkdir(parents=True)
