@@ -1,8 +1,8 @@
 # Как писать материалы курса
 
 Единый стандарт подачи для лекций, практик и презентаций. Скиллы `write-deep-lecture`,
-`write-guided-practice`, `build-presentation-html`, `write-lecture`, `create-practice`,
-`build-presentation` ссылаются на этот файл и не переписывают его у себя.
+`write-guided-practice`, `build-presentation-html`, `build-presentation` ссылаются
+на этот файл и не переписывают его у себя.
 
 Материал читает студент 3 курса СПО один, вечером, без преподавателя рядом.
 Значит текст должен объяснять, а не отчитываться о теме.

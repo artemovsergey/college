@@ -583,7 +583,7 @@ def check_presentation(where: str, root: Path, source: Path, body: str, report: 
         if count >= 3:
             report.error(where, f'пункт повторяется {count} раза на разных слайдах: «{text[:60]}…»')
 
-    built = source.parent.parent / 'built'
+    built = root / 'presentations' / 'built'
     lesson_dir = built / where
     if lesson_dir.exists():
         if not (lesson_dir / 'index.html').exists():
@@ -675,7 +675,7 @@ def main(argv: list[str]) -> int:
         if kind == 'lecture':
             check_lecture(where, root, source, body, prose, code, report)
             presentation = presentation_path(root, lesson)
-            # Презентация — результат отдельной роли (presenter-agent). Пока
+            # Презентация — результат отдельной роли (content-agent). Пока
             # презентация не написана, отсутствие файла не ошибка лекции:
             # иначе лекция не может пройти ворота своего этапа.
             if presentation and not presentation.exists():

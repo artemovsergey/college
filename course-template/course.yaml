@@ -1,3 +1,7 @@
+# Этап 1: обязательны code, title, specialty, module, repo_slug.
+# qualification, stack, group, year, study_year, semester, teacher можно
+# оставить пустыми — check_repo.py предупредит, а не остановит.
+# hours.total > 0; если задана разбивка, сумма должна сходиться.
 course:
   code: "МДК 00.00"
   title: "Название предмета"
@@ -10,6 +14,9 @@ course:
   semester: 5
   teacher: "Фамилия И.О."
   repo_slug: "mdk0000"
+  # Абсолютная база опубликованного сайта. Пусто — ссылки в README будут
+  # относительными, пока GitHub Pages не включён.
+  pages_base: ""
   stack: []
 
 # Часы: total = theory + practice + selfstudy + course_design + consultation + exam.

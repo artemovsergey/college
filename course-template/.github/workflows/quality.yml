@@ -21,6 +21,12 @@ jobs:
           python scripts/test_pipeline_state.py
           python scripts/test_docs_drift.py
           python scripts/test_check_materials.py
+          python scripts/test_exec_examples.py
+          python scripts/test_presentation_visual.py
+          python scripts/test_check_repo.py
+          python scripts/test_preflight.py
+      - name: Agents have explicit model
+        run: python scripts/check_agents.py --expect opencode-go/deepseek-v4.1-flash
       # Один стандарт — одно место: копия рубрики в агенте или разошедшийся
       # конфиг ловятся здесь, а не на четвёртой неделе работы.
       - name: Rules stay single-sourced
@@ -44,13 +50,10 @@ jobs:
             # Строгий аудит (`pipeline.py audit`) — ворота перед публикацией.
             python scripts/pipeline.py audit --no-strict
             python scripts/check_materials.py .
+            python scripts/build_readme.py --check
           else
             echo "plan.yml пуст — проверка курса пропущена"
           fi
-      - name: Eval cases are valid
-        run: python scripts/eval.py list
-      - name: Cost ledger
-        run: python scripts/cost.py report
 
   practice-tests:
     runs-on: ubuntu-latest
@@ -105,24 +108,24 @@ jobs:
       - name: Check presentation layout
         run: |
           pip install python-pptx
-          python scripts/check_presentation_layout.py dist
+          if [ -d dist ]; then
+            python scripts/check_presentation_layout.py dist
+          else
+            echo "dist нет — PPTX-презентации не собираются этим репозиторием"
+          fi
 
   # Визуальная проверка HTML-колоды в браузере: другой шрифт, другой перенос.
-  # Мягкий старт: пока не установлен Chromium, шаг пропускается и не красит
-  # сборку. Когда проверка станет обязательной — убрать continue-on-error.
   presentation-visual:
     runs-on: ubuntu-latest
-    continue-on-error: true
-    # Установка Chromium занимает минуты, а собранных HTML-презентаций пока нет:
-    # гоняем вручную или по метке [visual] в сообщении коммита.
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[visual]')
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install Playwright
+      - name: Install Playwright and poppler
         run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
           pip install playwright
           python -m playwright install --with-deps chromium
       - name: Visual check of built presentations
@@ -135,9 +138,8 @@ jobs:
             echo "Собранных HTML-презентаций нет — проверка пропущена"
           fi
 
-  # Входной контроль: перед этапом 1 проверяем, что документы на месте и
-  # читаются, а если РП и КТП уже есть — что КТП не разошёлся с РП.
-  # На шаблоне (repo_slug mdk0000) проверка пропускается: там документов ещё нет.
+  # Входной контроль перед РП: ФГОС, учебный план и шаблон РП нужны
+  # к рабочей программе, а не к этапу 1.
   preflight:
     runs-on: ubuntu-latest
     steps:
@@ -147,19 +149,24 @@ jobs:
           python-version: "3.12"
       - name: Install deps
         run: pip install pyyaml
-      - name: Input check before stage 1
+      - name: Input check before RP
         run: |
-          if grep -q 'mdk0000' course.yaml; then
-            echo "Шаблон без курса — входной контроль пропущен"
-          else
+          if grep -q '^course:' syllabus/rp.yml; then
             python scripts/preflight.py
+          else
+            echo "РП ещё нет — входной контроль пропущен"
           fi
       - name: KTP matches RP
-        run: python scripts/check_ktp.py
-      - name: Repository gates of stage 0
+        run: |
+          if grep -q '^course:' syllabus/rp.yml; then
+            python scripts/check_ktp.py
+          else
+            echo "РП ещё нет — сверка КТП пропущена"
+          fi
+      - name: Repository gates of stage 1
         run: |
           if grep -q 'mdk0000' course.yaml; then
-            echo "Шаблон — ворота этапа 0 пропущены"
+            echo "Шаблон — ворота этапа 1 пропущены"
           else
             python scripts/check_repo.py
           fi

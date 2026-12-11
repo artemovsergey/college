@@ -15,6 +15,17 @@ export function Caption({ children }) {
   return <p className="caption">{children}</p>;
 }
 
+export function Points({ items }) {
+  if (!items || items.length === 0) return null;
+  return (
+    <ul className="points">
+      {items.map((item, i) => (
+        <li key={i}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
 export function TitleSlide({ title, subtitle, meta }) {
   return (
     <div className="slide-title">
@@ -65,18 +76,19 @@ export function ThesisSlide({ claim, points, visual, caption }) {
 }
 
 /** Схема во всю ширину: один визуал, одна подпись, что на нём смотреть. */
-export function DiagramSlide({ claim, src, caption }) {
+export function DiagramSlide({ claim, src, caption, points = [] }) {
   return (
-    <figure className="slide-diagram">
+    <figure className={points.length ? 'slide-diagram has-points' : 'slide-diagram'}>
       <h2>{claim}</h2>
       <img src={src} alt={caption || claim} />
       {caption ? <figcaption>{caption}</figcaption> : null}
+      <Points items={points} />
     </figure>
   );
 }
 
 /** Код: до 12 строк, с языком и подписью, что именно происходит. */
-export function CodeSlide({ claim, lang, code, note }) {
+export function CodeSlide({ claim, lang, code, note, points = [] }) {
   return (
     <div className="slide-code">
       <h2>{claim}</h2>
@@ -84,12 +96,13 @@ export function CodeSlide({ claim, lang, code, note }) {
         <code className={`language-${lang}`}>{code}</code>
       </pre>
       {note ? <Caption>{note}</Caption> : null}
+      <Points items={points} />
     </div>
   );
 }
 
 /** Сравнение: «так нельзя» и «так нужно» рядом. */
-export function CompareSlide({ claim, bad, good }) {
+export function CompareSlide({ claim, bad, good, points = [] }) {
   return (
     <div className="slide-compare">
       <h2>{claim}</h2>
@@ -109,6 +122,7 @@ export function CompareSlide({ claim, bad, good }) {
           <p>{good.why}</p>
         </div>
       </div>
+      <Points items={points} />
     </div>
   );
 }
@@ -134,9 +148,10 @@ export function SymptomSlide({ claim, message, why, fix }) {
 }
 
 /** Цифра: одно число, которое запоминают. */
-export function StatSlide({ value, unit, caption }) {
+export function StatSlide({ claim, value, unit, caption }) {
   return (
     <div className="slide-stat">
+      {claim ? <h2>{claim}</h2> : null}
       <p className="value">
         {value}
         {unit ? <span className="unit">{unit}</span> : null}

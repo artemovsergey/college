@@ -23,7 +23,7 @@ description: Создаёт рабочую программу ПМ или УД �
 | Профстандарт | `syllabus/normative/` | да, если есть в колледже |
 | Учебный план | `syllabus/normative/` | да |
 | Локальные акты | `syllabus/normative/` | да |
-| Шаблон РП | `templates/rp.docx` или `.doc` | да |
+| Шаблон РП | `templates/rp-pm.docx` для ПМ, `templates/rp-ud.docx` для УД | да |
 | Часы и компетенции | учебный план, `course.yaml` | да |
 | Стек и ограничения | `course.yaml` | желательно |
 
@@ -104,7 +104,8 @@ description: Создаёт рабочую программу ПМ или УД �
 6. **Написать `syllabus/rp.md`.** Один H1, разделы по шаблону, таблицы для
    компетенций и часов. Академический русский язык, без воды и без копирования
    ФГОС целыми абзацами.
-7. **Собрать `syllabus/rp.docx`.** Из `templates/rp.docx` через `docxtpl` или
+7. **Собрать `syllabus/rp.docx`.** Из `templates/rp-pm.docx` или
+   `templates/rp-ud.docx` через `docxtpl` или
    `python-docx`. Если в шаблоне нет placeholders, допустима сборка из `rp.md`
    с сохранением структуры; отклонение записать в отчёт.
 8. **Проверить и сдать.** Пройти чек-лист, написать `docs/rp-review.md`,

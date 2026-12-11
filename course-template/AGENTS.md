@@ -37,7 +37,7 @@ course-<slug>/
 │  ├─ normative.yml
 │  ├─ sources.yml
 │  ├─ outcomes.yml
-│  ├─ competency-matrix.md
+│  ├─ competency-matrix.md   # создаётся create-rp на этапе РП
 │  └─ normative/            # ФГОС, профстандарт, учебный план
 ├─ course/
 │  └─ chapter-01/
@@ -65,27 +65,23 @@ course-<slug>/
 | Архитектор курса | `course-architect-agent` | `init-course-repository` | репозиторий, `course.yaml`, `AGENTS.md`, заготовка CI |
 | Архитектор курса | `course-architect-agent` | `create-rp` | `syllabus/rp.*`, `normative.yml`, `outcomes.yml` |
 | Архитектор курса | `course-architect-agent` | `create-ktp` | `syllabus/ktp.*`, заготовки занятий |
-| Планировщик | `course-planner-agent` | `build-course-plan` | `plan.yml` |
-| Лектор | `lecturer-agent` | `write-deep-lecture` | `lecture-NN.md` |
-| Практик | `practitioner-agent` | `write-guided-practice` | `practice-NN.md`, `selfwork-NN.md` |
-| Презентатор | `presenter-agent` | `build-presentation` | `presentation-NN.md` |
-| Сборщик презентации | `presentation-html-agent` | `build-presentation-html` | `presentations/built/<lesson-id>/` |
-| Сборщик УМК | `umk-agent` | `assemble-umk` | `dist/umk/umk.md`, `umk.docx` |
+| Архитектор курса | `course-architect-agent` | `build-course-plan` | `plan.yml`, `README.md` |
+| Контент | `content-agent` | `write-deep-lecture` | `lecture-NN.md` |
+| Контент | `content-agent` | `write-guided-practice` | `practice-NN.md`, `selfwork-NN.md` |
+| Контент | `content-agent` | `build-presentation` | `presentation-NN.md` |
+| Контент | `content-agent` | `build-presentation-html` | `presentations/built/<lesson-id>/` |
+| Контент | `content-agent` | `build-presentation-board` | `board.excalidraw`, `board.png`, `board.url` |
+| Сборщик УМК | — (скрипт) | `scripts/build_umk.py` | `dist/umk/umk.md`, `umk.docx` |
 | Сборщик сайта | — (скрипт) | `scripts/build_site.py` | `dist/site/`, `dist/pdf/*.pdf`, `dist/umk/umk.pdf` |
-| Методист | `methodist-agent` | — | отчёт по рубрике, без правки файлов |
-| Слепой студент | `student-agent` | — | `docs/student-run-<id>.md`: где практика непроходима |
+| Методист | `methodist-agent` | — | отчёт по рубрике, без правки материалов |
+| Слепой студент | `methodist-agent` (режим студента) | — | `docs/student-run-<id>.md` |
 
-Модель — настройка, а не часть содержания. Она задаётся профилем в
-`.agents/model-profiles.yml` и применяется
-`python3 scripts/set_agents_model.py --profile <имя>`; в репозитории и в
-`~/.config/opencode/agents/` модели продублированы, скрипт правит оба места.
-Требования к модели, поведение без vision и shell, протокол сравнения моделей —
-`docs/model-portability.md`. Менять модель роли — решение преподавателя.
+Модель явно записана в каждом `.opencode/agents/*.md`; сейчас все три агента
+работают на `opencode-go/deepseek-v4.1-flash`. Проверка —
+`python3 scripts/check_agents.py --expect opencode-go/deepseek-v4.1-flash`.
 
-Сейчас работает профиль `deepseek`: материалы и презентация на
-`deepseek/deepseek-flash`, методист — на `opencode-go/hy4-flash-free`, чтобы
-проверяющий не повторял слепые пятна исполнителя (замер — в
-`docs/model-portability.md`).
+На этапе 1 все вопросы задаются одной формой `question`; файлы создаются
+только после подтверждения сводки.
 
 Новый инструмент или агент вводится только после измерения «с ним / без него».
 Проверка остаётся на границе этапа, а не после каждого действия агента;
@@ -95,12 +91,12 @@ course-<slug>/
 
 | Этап | Кто проверяет | Критерий |
 |------|---------------|----------|
-| Репозиторий | `course-architect-agent` | структура на месте, `course.yaml` заполнен, секретов нет |
+| Репозиторий | `course-architect-agent` | структура на месте, обязательные поля `course.yaml`, часы сходятся, секретов нет; нормативка — предупреждения |
 | РП | `methodist-agent`, рубрика `_shared/rubrics/rp-ktp.md` | часы сходятся, компетенции покрыты, разделы шаблона на месте, нет `{{ }}` и `TODO` |
 | КТП | `methodist-agent`, рубрика `_shared/rubrics/rp-ktp.md` | часы семестра сходятся, практика идёт после лекции-опоры, нет раздела без практики |
-| Входной контроль | `course-architect-agent` + `scripts/preflight.py` | ФГОС, учебный план и шаблон РП на месте и читаются; у каждого документа помечен источник (`repo`/`user`/`internet`) и дата сверки |
+| Входной контроль перед РП | `course-architect-agent` + `scripts/preflight.py` | ФГОС, учебный план и шаблон РП на месте и читаются; у каждого документа помечен источник (`repo`/`user`/`internet`) и дата сверки |
 | КТП ↔ РП | `scripts/check_ktp.py` | часы по видам сходятся, компетенции МДК покрыты, практика не раньше лекции-опоры |
-| Материал | `methodist-agent`, рубрика `material-lecture` / `material-practice` / `material-presentation` + `scripts/check_materials.py` + `scripts/exec_examples.py` + прогон `student-agent` | оценки по шкале 1–5 не ниже порогов; стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
+| Материал | `methodist-agent`, рубрика `material-lecture` / `material-practice` / `material-presentation` + `scripts/check_materials.py` + `scripts/exec_examples.py` + прогон в режиме студента | оценки по шкале 1–5 не ниже порогов; стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
 | УМК | `methodist-agent`, рубрика «оформление» + `scripts/build_umk.py` | титул заполнен, состав выпуска перечислен, приложения и источники на месте; сборка без ошибок |
 | Публикация | CI + `scripts/check_links.py` | сайт собран из тех же Markdown, PDF напечатан из HTML, битых локальных ссылок нет |
 | Статусы | `scripts/pipeline.py audit` | ни одного материала в `unverified`, `rejected`, `stale` или `awaiting-student`: проверка привязана к версии текста |
@@ -112,7 +108,7 @@ course-<slug>/
 Провал ворот не пропускает этап: `scripts/pipeline.py run` возвращает артефакт
 на доработку, а если в отчёте методиста указан `return_to` — на более ранний
 этап. После трёх попыток цикл останавливается и пишет `docs/pipeline-blocked.md`.
-Этапы 0–3 после успеха ждут утверждения преподавателя, этапы 4–6 продолжаются
+Этапы 1–4 после успеха ждут утверждения преподавателя, этапы 5–7 продолжаются
 автоматически.
 
 ## 5. Правила
@@ -178,9 +174,7 @@ course-<slug>/
 | Ссылки | `python3 scripts/check_links.py` |
 | Сборка УМК | `python3 scripts/build_umk.py` |
 | Сайт и PDF | `python3 scripts/build_site.py --no-pdf` |
-| Замеры качества | `python3 scripts/eval.py list|show|score|report` |
-| Учёт стоимости | `python3 scripts/cost.py collect|add|report` |
-| Тесты ворот | `python3 scripts/test_pipeline_state.py`, `python3 scripts/test_docs_drift.py`, `python3 scripts/test_check_materials.py` |
+| Тесты ворот | `python3 scripts/test_pipeline_state.py`, `python3 scripts/test_docs_drift.py`, `python3 scripts/test_check_materials.py`, `python3 scripts/test_check_repo.py`, `python3 scripts/test_preflight.py` |
 
 Модель ни одна из команд не запускает: содержание пишут агенты, проверяют
 скрипты. Это разделение — не бюрократия, а то, что делает проверку

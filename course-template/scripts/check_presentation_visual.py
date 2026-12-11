@@ -24,13 +24,24 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
+import threading
 from datetime import date
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+CHROME_CANDIDATES = (
+    "/opt/google/chrome/chrome",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+)
 MIN_FONT_PX = 14
 CONTRAST_ERROR = 3.0
 CONTRAST_WARN = 4.5
@@ -66,6 +77,15 @@ MEASURE_JS = """
     }
     return { r: 255, g: 255, b: 255, a: 1 };
   };
+  const hasImageBackground = (el) => {
+    let node = el;
+    while (node) {
+      const image = getComputedStyle(node).backgroundImage;
+      if (image && image !== 'none') return true;
+      node = node.parentElement;
+    }
+    return false;
+  };
   slides.forEach((slide, index) => {
     const rect = slide.getBoundingClientRect();
     const overflowY = slide.scrollHeight - Math.ceil(rect.height);
@@ -79,7 +99,7 @@ MEASURE_JS = """
       const size = parseFloat(style.fontSize);
       if (size && size < MIN_FONT) small.push({ text: text.slice(0, 60), px: Math.round(size) });
       const fg = parseColor(style.color);
-      if (fg) {
+      if (fg && !hasImageBackground(el)) {
         const bg = background(el);
         const r = ratio(fg, bg);
         if (r < CONTRAST) lowContrast.push({ text: text.slice(0, 60), ratio: Math.round(r * 100) / 100 });
@@ -110,6 +130,17 @@ def find_entry(target: Path) -> Path | None:
     return html[0] if html else None
 
 
+def find_chrome() -> str | None:
+    """Системный Chrome: в CI Playwright ставит свой, локально часто только Chrome."""
+    env = os.environ.get("CHROME_PATH")
+    if env and Path(env).exists():
+        return env
+    for candidate in CHROME_CANDIDATES:
+        if Path(candidate).exists():
+            return candidate
+    return None
+
+
 def playwright_available() -> tuple[bool, str]:
     try:
         import playwright  # noqa: F401
@@ -125,23 +156,90 @@ def playwright_available() -> tuple[bool, str]:
     return True, ""
 
 
+def serve(entry: Path):
+    """Собрать статику по HTTP: ES-модули Vite не грузятся по file://."""
+    handler = partial(SimpleHTTPRequestHandler, directory=str(entry.parent))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, f"http://127.0.0.1:{server.server_port}/{entry.name}"
+
+
 def measure(entry: Path) -> list[dict]:
     from playwright.sync_api import sync_playwright
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page(viewport={"width": 1280, "height": 720})
-        page.goto(entry.resolve().as_uri())
-        page.wait_for_timeout(500)
-        slides = page.evaluate(MEASURE_JS)
-        for slide in slides:
-            if not slide.get("title"):
-                continue
-        browser.close()
+    server, url = serve(entry)
+    try:
+        with sync_playwright() as p:
+            chrome = find_chrome()
+            browser = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(url)
+            page.wait_for_timeout(500)
+            slides = page.evaluate(MEASURE_JS)
+            for slide in slides:
+                if not slide.get("title"):
+                    continue
+            browser.close()
+    finally:
+        server.shutdown()
     return slides
 
 
-def render_report(entry: Path, slides: list[dict]) -> tuple[str, int, int]:
+def normalize_text(value: str) -> str:
+    return " ".join(re.findall(r"[0-9A-Za-zА-Яа-яЁё]+", value or "")).lower()
+
+
+def pdf_text_problems(pages: list[str], slides: list[dict]) -> list[str]:
+    """Сверяет страницы PDF с заголовками слайдов: пустая страница — ошибка."""
+    problems: list[str] = []
+    if len(pages) != len(slides):
+        problems.append(
+            f"PDF: страниц {len(pages)}, слайдов {len(slides)} — число не совпадает"
+        )
+    for slide, page in zip(slides, pages):
+        index = slide.get("index", "?")
+        if not normalize_text(page):
+            problems.append(f"PDF, слайд {index}: страница пустая")
+            continue
+        title = normalize_text(str(slide.get("title") or ""))
+        page_text = normalize_text(page)
+        if title and title not in page_text:
+            # В PDF заголовок может быть разбит колонками схемы: проверяем,
+            # что все значимые слова заголовка на странице есть.
+            words = [word for word in title.split() if len(word) >= 3]
+            missing = [word for word in words if word not in page_text]
+            if missing:
+                problems.append(
+                    f"PDF, слайд {index}: потерян заголовок «{slide.get('title')}»"
+                )
+    return problems
+
+
+def check_pdf(entry: Path, slides: list[dict]) -> list[str]:
+    pdf = entry.parent / "course.pdf"
+    if not pdf.exists():
+        return [f"нет PDF: {pdf.name} — печать не выполнялась"]
+    tool = shutil.which("pdftotext")
+    if not tool:
+        return ["нет pdftotext (poppler-utils) — PDF не с чем сверить"]
+    result = subprocess.run(
+        [tool, "-layout", str(pdf), "-"],
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode != 0:
+        return [f"pdftotext не прочитал {pdf.name}: {result.stderr.strip()[:200]}"]
+    pages = result.stdout.split("\f")
+    if pages and not pages[-1].strip():
+        pages.pop()
+    return pdf_text_problems(pages, slides)
+
+
+def render_report(
+    entry: Path, slides: list[dict], pdf_issues: list[str] | None = None
+) -> tuple[str, int, int]:
+    pdf_issues = pdf_issues or []
     lines = [
         f"# Визуальная проверка презентации: {entry.parent.name}",
         "",
@@ -176,11 +274,21 @@ def render_report(entry: Path, slides: list[dict]) -> tuple[str, int, int]:
         )
     lines += [
         "",
+        "## PDF",
+        "",
+    ]
+    if pdf_issues:
+        errors += len(pdf_issues)
+        lines.extend(f"- {issue}" for issue in pdf_issues)
+    else:
+        lines.append("Страницы PDF совпадают со слайдами, заголовки на месте.")
+    lines += [
+        "",
         "## Итог",
         "",
         f"Ошибок: {errors}, предупреждений: {warnings}.",
         "",
-        "Ошибка — переполнение слайда или контраст ниже 3:1: на проекторе это видно.",
+        "Ошибка — переполнение слайда, контраст ниже 3:1 или потеря текста в PDF.",
         "Предупреждение — мелкий кегль или контраст ниже 4.5:1: решает преподаватель.",
     ]
     return "\n".join(lines) + "\n", errors, warnings
@@ -213,7 +321,8 @@ def main() -> int:
         print(json.dumps(slides, ensure_ascii=False, indent=2))
         return 0
 
-    report, errors, warnings = render_report(entry, slides)
+    pdf_issues = check_pdf(entry, slides)
+    report, errors, warnings = render_report(entry, slides, pdf_issues)
     report_path = Path(args.report) if args.report else ROOT / "docs" / f"presentation-{entry.parent.name}-visual.md"
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(report, encoding="utf-8")

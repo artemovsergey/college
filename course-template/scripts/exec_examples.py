@@ -221,14 +221,51 @@ def load_scenario(material: Path, lesson_id: str) -> tuple[Path, dict] | None:
     return scenario, data
 
 
-def check_material(material: Path, keep: bool) -> list[Problem]:
+def check_practice_reference(
+    material: Path, meta: dict, root: Path
+) -> list[Problem]:
+    """Практика без исполняемых блоков проверяется по эталонному решению."""
+    solution = root / 'solutions' / material.stem
+    if not solution.is_dir():
+        return [Problem(
+            'error', material.name,
+            f'нет эталона solutions/{material.stem} — практику нечем проверить')]
+    projects = sorted(solution.glob('*.slnx')) + sorted(solution.glob('*.sln'))
+    if not projects:
+        return [Problem(
+            'error', material.name,
+            f'в эталоне solutions/{material.stem} нет *.slnx или *.sln')]
+    code, output = run(
+        f'dotnet test "{projects[0].name}" --nologo --verbosity quiet', solution)
+    if code != 0:
+        tail = '\n'.join(output[-15:])
+        return [Problem(
+            'error', material.name,
+            f'эталон solutions/{material.stem} не прошёл тесты\n{tail}')]
+    return []
+
+
+def check_material(material: Path, keep: bool, root: Path) -> list[Problem]:
     problems: list[Problem] = []
     text = material.read_text(encoding='utf-8')
     meta, _ = split_frontmatter(text)
+    if text.startswith('---\n'):
+        end = text.find('\n---', 4)
+        body = text[end + 4:] if end >= 0 else text
+    else:
+        body = text
+    has_body = any(
+        line.strip() and not line.lstrip().startswith('#')
+        for line in body.splitlines()
+    )
+    if not has_body:
+        return problems, False
     blocks, code = read_blocks(text)
-    # Проверяем только материалы с исполняемыми командами: у практик
-    # свой эталон в solutions/, и подменять его сценарием нельзя.
+    # У практики нет блоков `$ ...`, но есть эталонное решение: проверяем его
+    # тесты, иначе команда молча возвращает зелёный на непроверенном материале.
     if not blocks:
+        if str(meta.get('kind') or '') in {'practice', 'selfwork', 'lab'}:
+            return check_practice_reference(material, meta, root), True
         return problems, False
 
     lesson_id = str(meta.get('id') or material.stem)
@@ -341,7 +378,7 @@ def main(argv: list[str]) -> int:
     problems: list[Problem] = []
     checked = 0
     for material in materials:
-        found, touched = check_material(material, args.keep)
+        found, touched = check_material(material, args.keep, root)
         if touched:
             checked += 1
         problems.extend(found)

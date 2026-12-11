@@ -18,4 +18,8 @@ exclude = [
   # Такие URL сверяются вручную по syllabus/sources.yml.
   '^https://book\.ru/',
   '^https://e\.lanbook\.com/',
+  # Тестовая система колледжа не резолвится из GitHub Actions.
+  '^http://prep\.scc/',
+  # Собственная публикация: job links может стартовать раньше pages.
+  '^https://[^/]+\.github\.io/',
 ]

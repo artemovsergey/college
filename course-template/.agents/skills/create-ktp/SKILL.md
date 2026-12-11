@@ -21,7 +21,7 @@ description: Создаёт календарно-тематический пла
 | Утверждённая РП | `syllabus/rp.yml`, `syllabus/rp.md` | да |
 | Метаданные курса | `course.yaml` | да |
 | Семестр, группа, курс | `course.yaml`, решение преподавателя | да |
-| Шаблон КТП | `templates/ktp.docx` или `.doc` | да |
+| Шаблон КТП | `templates/ktp.docx` | да |
 | Учебный план | `syllabus/normative/` | да |
 | Отчёт по РП | `docs/rp-review.md` | желательно |
 

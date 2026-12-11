@@ -24,6 +24,7 @@ SITE = ROOT / "dist" / "site"
 DEFAULT_EXCLUDE = (
     r"^https://book\.ru/",
     r"^https://e\.lanbook\.com/",
+    r"^http://prep\.scc/",
     r"^http://127\.0\.0\.1",
     r"^http://localhost",
 )
