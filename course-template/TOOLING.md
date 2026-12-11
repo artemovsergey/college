@@ -96,7 +96,7 @@ CLI делает PNG/SVG/PDF/PPTX/MP4. Никаких «нарисованных
 | Агент | Что делает | Скиллы |
 |---|---|---|
 | `course-architect-agent` | репозиторий, РП, КТП, `plan.yml`, README | `init-course-repository`, `create-rp`, `create-ktp`, `build-course-plan` |
-| `content-agent` | лекции, практики, самостоятельные, презентации, HTML, доски | `write-deep-lecture`, `write-guided-practice`, `build-presentation`, `build-presentation-html`, `build-presentation-board` |
+| `content-agent` | лекции, практики, самостоятельные, презентации, доски | `write-deep-lecture`, `write-guided-practice`, `build-presentation`, `build-presentation-board` |
 | `methodist-agent` | проверка по рубрикам и слепой прогон практики | рубрики + режим студента |
 
 Модель явно записана в каждом `.opencode/agents/*.md`; проверка —

@@ -52,6 +52,5 @@ applies_to: course/**/presentation-*.md, presentations/**
 
 ## Обязательный прогон
 
-`python3 scripts/check_presentation_layout.py` для PPTX и
-`python3 scripts/check_presentation_visual.py` для собранной HTML-презентации
-(если она есть). Ссылка на результат прогона — в отчёте.
+`python3 scripts/check_presentation_layout.py` для PPTX. Ссылка на результат
+прогона — в отчёте.

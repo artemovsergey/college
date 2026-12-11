@@ -22,7 +22,6 @@ jobs:
           python scripts/test_docs_drift.py
           python scripts/test_check_materials.py
           python scripts/test_exec_examples.py
-          python scripts/test_presentation_visual.py
           python scripts/test_check_repo.py
           python scripts/test_preflight.py
       - name: Agents have explicit model
@@ -112,30 +111,6 @@ jobs:
             python scripts/check_presentation_layout.py dist
           else
             echo "dist нет — PPTX-презентации не собираются этим репозиторием"
-          fi
-
-  # Визуальная проверка HTML-колоды в браузере: другой шрифт, другой перенос.
-  presentation-visual:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install Playwright and poppler
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y poppler-utils
-          pip install playwright
-          python -m playwright install --with-deps chromium
-      - name: Visual check of built presentations
-        run: |
-          if [ -d presentations/built ]; then
-            for dir in presentations/built/*/; do
-              python scripts/check_presentation_visual.py "$dir"
-            done
-          else
-            echo "Собранных HTML-презентаций нет — проверка пропущена"
           fi
 
   # Входной контроль перед РП: ФГОС, учебный план и шаблон РП нужны

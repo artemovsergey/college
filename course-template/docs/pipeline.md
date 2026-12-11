@@ -245,16 +245,14 @@ python3 scripts/pipeline.py sha course/chapter-01/lecture-01.md
 - Код: язык блока, строки ≤ 80, вывод отдельным блоком `text`.
 - Презентация: число слайдов задаёт содержание — один слайд на тезис, плюс титул,
   план, резюме и вопросы; заголовок-утверждение, ≤6 пунктов и 70 слов, код
-  ≤12 строк, заметки на каждом слайде, тема из `templates/presentation/`. Визуал — там,
+  ≤12 строк, заметки на каждом слайде. Визуал — там,
   где он объясняет связь; квоты нет, но схемы лекции в презентацию попадают.
-- Два формата презентации: HTML-колода (`build-presentation-html`,
-  `templates/presentation/`) и доска Excalidraw (`build-presentation-board`,
-  `scripts/build_board.py`). Оба собираются из одного `presentation-NN.md`;
-  доска кладёт в `presentations/built/<id>/` файлы `board.excalidraw`,
-  `board.png` и `board.url`. Для студента публикуются PDF и доска; HTML-колода
-  остаётся экспериментальной и в README и на сайте курса не рекламируется.
-  Для растеризации схем в доске нужен `rsvg-convert` (`librsvg2-bin`); без него
-  SVG встраивается как есть с предупреждением.
+- Презентация собирается в Markdown и PPTX, доска Excalidraw — из того же
+  `presentation-NN.md` (`build-presentation-board`, `scripts/build_board.py`).
+  Доска кладёт в `presentations/built/<id>/` файлы `board.excalidraw`,
+  `board.png` и `board.url`. Для растеризации схем в доске нужен
+  `rsvg-convert` (`librsvg2-bin`); без него SVG встраивается как есть с
+  предупреждением.
 - Ворота `scripts/exec_examples.py`: команды из блоков `text` исполняются в
   эталонном сценарии `assets/exec/<id>/`, вывод сверяется с написанным; блоки
   `csharp` ищутся в эталоне. Придуманный вывод и дрейф кода — ошибка.

@@ -107,7 +107,6 @@ KIND_AGENTS = {
     "presentation": ("content-agent", "build-presentation"),
 }
 PRESENTATION_BUILDERS = (
-    ("content-agent", "build-presentation-html"),
     ("content-agent", "build-presentation-board"),
 )
 # Команда запуска агента. Меняется флагом --agent-cmd, чтобы тесты и
@@ -728,7 +727,6 @@ def presentation_target_for_lesson(lesson: dict[str, Any]) -> Target | None:
         kind="presentation",
         gates=[
             "python3 scripts/check_materials.py .",
-            f"python3 scripts/check_presentation_visual.py presentations/built/{lid}",
         ],
         review=True,
         builders=list(PRESENTATION_BUILDERS),
@@ -1721,7 +1719,7 @@ def agent_prompt(target: Target, attempt: int) -> str:
 
 def builder_prompt(target: Target, agent: str, skill: str) -> str:
     lid = target.key.removesuffix("-presentation")
-    kind = "HTML-колоду и PDF" if "html" in agent else "доску Excalidraw"
+    kind = "доску Excalidraw"
     return "\n".join(
         [
             f"Работай в корне репозитория `{ROOT}`.",

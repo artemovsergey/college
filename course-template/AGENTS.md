@@ -69,7 +69,6 @@ course-<slug>/
 | Контент | `content-agent` | `write-deep-lecture` | `lecture-NN.md` |
 | Контент | `content-agent` | `write-guided-practice` | `practice-NN.md`, `selfwork-NN.md` |
 | Контент | `content-agent` | `build-presentation` | `presentation-NN.md` |
-| Контент | `content-agent` | `build-presentation-html` | `presentations/built/<lesson-id>/` |
 | Контент | `content-agent` | `build-presentation-board` | `board.excalidraw`, `board.png`, `board.url` |
 | Сборщик УМК | — (скрипт) | `scripts/build_umk.py` | `dist/umk/umk.md`, `umk.docx` |
 | Сборщик сайта | — (скрипт) | `scripts/build_site.py` | `dist/site/`, `dist/pdf/*.pdf`, `dist/umk/umk.pdf` |
@@ -98,7 +97,7 @@ course-<slug>/
 | КТП ↔ РП | `scripts/check_ktp.py` | часы по видам сходятся, компетенции МДК покрыты, практика не раньше лекции-опоры |
 | Материал | `methodist-agent`, рубрика `material-lecture` / `material-practice` / `material-presentation` + `scripts/check_materials.py` + `scripts/exec_examples.py` + прогон в режиме студента | оценки по шкале 1–5 не ниже порогов; стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
 | УМК | `methodist-agent`, рубрика «оформление» + `scripts/build_umk.py` | титул заполнен, состав выпуска перечислен, приложения и источники на месте; сборка без ошибок |
-| Публикация | CI + `scripts/check_links.py` | сайт собран из тех же Markdown, PDF напечатан из HTML, битых локальных ссылок нет |
+| Публикация | CI + `scripts/check_links.py` | сайт собран из тех же Markdown, PDF напечатан из сайта, битых локальных ссылок нет |
 | Статусы | `scripts/pipeline.py audit` | ни одного материала в `unverified`, `rejected`, `stale` или `awaiting-student`: проверка привязана к версии текста |
 | Единство правил | `scripts/check_docs_drift.py` | рубрика не скопирована в агента или скилл, конфиги не разошлись, отчёты ссылаются на актуальную рубрику |
 
@@ -148,7 +147,7 @@ course-<slug>/
 
 УМК готов, когда `scripts/build_umk.py` собрался без ERROR, титульный лист
 заполнен значениями из `course.yaml`, состав выпуска перечисляет и вошедшие, и
-не вошедшие занятия, а PDF напечатан из того же HTML, что и сайт.
+не вошедшие занятия, а PDF напечатан из того же сайта, что и сайт.
 
 ## 7. Команды проверки
 
@@ -169,7 +168,6 @@ course-<slug>/
 | Материалы (корень репозитория) | `python3 scripts/check_materials.py .` |
 | Исполнимость примеров | `python3 scripts/exec_examples.py . --only <файл>` |
 | Вёрстка PPTX | `python3 scripts/check_presentation_layout.py dist/presentations` |
-| HTML-презентация в браузере | `python3 scripts/check_presentation_visual.py presentations/built/<id>` |
 | Единство правил | `python3 scripts/check_docs_drift.py` (`--global` — сверка с `~/.config/opencode`) |
 | Ссылки | `python3 scripts/check_links.py` |
 | Сборка УМК | `python3 scripts/build_umk.py` |

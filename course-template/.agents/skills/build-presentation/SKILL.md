@@ -5,8 +5,7 @@ description: Собирает презентацию к лекции — оди�
 
 # Презентация
 
-> **Профиль:** исходник слайдов в Markdown. Сборка и оформление презентации —
-> `build-presentation-html` и `templates/presentation/`; тема reveal по умолчанию не используется.
+> **Профиль:** исходник слайдов в Markdown, PPTX — через `tools/render_presentation.py`.
 
 
 ## Когда применять

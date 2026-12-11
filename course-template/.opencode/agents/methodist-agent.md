@@ -46,9 +46,6 @@ permissions:
     resource: "python3 scripts/check_presentation_layout.py *"
     effect: allow
   - action: shell
-    resource: "python3 scripts/check_presentation_visual.py *"
-    effect: allow
-  - action: shell
     resource: "git log*"
     effect: allow
   - action: shell
@@ -134,7 +131,7 @@ permissions:
 
 Только чтение и проверки: `check_materials.py`, `pipeline.py status|check|audit`,
 `check_ktp.py`, `check_repo.py`, `check_links.py`, `preflight.py`,
-`exec_examples.py`, `check_presentation_layout.py`, `check_presentation_visual.py`,
+`exec_examples.py`, `check_presentation_layout.py`,
 `git log|diff|show|status`, `ls`, `cat`, `rg`, `wc`.
 
 Запрещено: править материалы и другие файлы (кроме собственного отчёта),

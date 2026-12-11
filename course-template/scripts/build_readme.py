@@ -158,8 +158,7 @@ def readme_text(plan: dict, meta: dict) -> str:
                 lines.append(f"- [{label} (общий предпросмотр доски, PNG 1600 px)]({target})")
         lines.extend([
             "",
-            "PDF и доска Excalidraw — основные форматы презентации. HTML-сборка",
-            "остаётся экспериментальной и в студенческом README не публикуется.",
+            "Доска Excalidraw — основной формат презентации.",
         ])
         lines.append("")
 

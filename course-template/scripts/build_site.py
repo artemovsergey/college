@@ -162,8 +162,7 @@ def copy_assets() -> int:
 def copy_built_presentations() -> int:
     """Кладёт собранные презентации рядом с сайтом.
 
-    PDF и доска Excalidraw — основные форматы; HTML-колода остаётся
-    экспериментальной и копируется вместе с ними, но в индексе не ссылается.
+    Собранные доски Excalidraw копируются рядом с сайтом.
     """
     source = ROOT / "presentations" / "built"
     if not source.exists():
