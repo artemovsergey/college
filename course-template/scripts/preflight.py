@@ -27,6 +27,7 @@ import datetime as dt
 import os
 import re
 import sys
+import zipfile
 from pathlib import Path
 
 import yaml
@@ -80,6 +81,10 @@ def haystack(doc: dict) -> str:
 
 
 def find(kind: str, pattern: str) -> dict | None:
+    for doc in documents():
+        declared = str(doc.get("kind", "")).strip().lower()
+        if declared == kind:
+            return doc
     if kind == "rp-template":
         for name in ("templates/rp-pm.docx", "templates/rp-ud.docx"):
             if (ROOT / name).exists():
@@ -87,6 +92,9 @@ def find(kind: str, pattern: str) -> dict | None:
         return None
     regex = re.compile(pattern, re.I)
     for doc in documents():
+        declared = str(doc.get("kind", "")).strip().lower()
+        if declared and declared != kind:
+            continue
         if regex.search(haystack(doc)):
             return doc
     return None
@@ -98,12 +106,34 @@ def readability(path: Path) -> tuple[bool, str]:
     size = path.stat().st_size
     if size == 0:
         return False, "файл пустой"
-    if path.suffix.lower() in {".txt", ".md"}:
+    suffix = path.suffix.lower()
+    if suffix in {".txt", ".md"}:
         text = path.read_text(encoding="utf-8", errors="ignore")
         return (len(text.strip()) > 500, f"{len(text)} символов текста")
-    if path.suffix.lower() in {".html"}:
+    if suffix == ".html":
         text = path.read_text(encoding="utf-8", errors="ignore")
         return (len(text) > 5000, f"{len(text)} символов HTML")
+    if suffix in {".docx", ".xlsx"}:
+        required = "word/document.xml" if suffix == ".docx" else "xl/workbook.xml"
+        try:
+            with zipfile.ZipFile(path) as archive:
+                if required not in archive.namelist():
+                    return False, f"{suffix[1:].upper()} без {required}"
+                payload = archive.read(required)
+        except (zipfile.BadZipFile, OSError) as exc:
+            return False, f"не {suffix[1:].upper()}: {exc}"
+        if not payload.strip():
+            return False, f"{suffix[1:].upper()} с пустым {required}"
+        return True, f"{suffix[1:].upper()}, {size // 1024} КБ"
+    if suffix == ".pdf":
+        try:
+            with path.open("rb") as stream:
+                head = stream.read(5)
+        except OSError as exc:
+            return False, f"не читается: {exc}"
+        if head != b"%PDF-":
+            return False, "не PDF: нет заголовка %PDF-"
+        return True, f"PDF, {size // 1024} КБ"
     return True, f"{size // 1024} КБ" if size > 1024 else f"{size} байт"
 
 

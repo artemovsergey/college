@@ -8,8 +8,6 @@ __pycache__/
 *.egg-info/
 solutions/**/bin/
 solutions/**/obj/
-projects/**/bin/
-projects/**/obj/
 node_modules/
 presentations/*/dist/
 presentations/*/course.pdf

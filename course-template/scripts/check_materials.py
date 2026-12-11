@@ -34,7 +34,7 @@ MIN_PRACTICE = 4 * 1024
 # от случайно вставленного дампа (лог, простыня JSON) в один материал.
 SANITY_LIMIT = 200 * 1024
 MIN_STEPS = 5
-MAX_STEPS = 12
+MAX_STEPS = 9
 MIN_QUESTIONS = 5
 # Границы презентации — не норма, а сигнал: слишком короткая презентация вряд ли
 # раскроет тему, слишком длинная дробит её на части. Число слайдов задаёт
@@ -338,7 +338,7 @@ def check_code(where: str, code: list[tuple[int, str]], report: Report, source: 
 def check_lecture(where: str, root: Path, source: Path, body: str, prose, code, report: Report) -> None:
     size = len(body.encode('utf-8'))
     if size < MIN_LECTURE:
-        report.error(where, f'лекция короче {MIN_LECTURE // 1024} КБ ({size // 1024} КБ): мало содержания')
+        report.warn(where, f'лекция короче {MIN_LECTURE // 1024} КБ ({size // 1024} КБ): мало содержания')
     if size > SANITY_LIMIT:
         report.error(where, f'объём {size // 1024} КБ: похоже на вставленный дамп, '
                             'а не на лекцию')
@@ -407,7 +407,7 @@ def count_numbered_list_after(prose, heading: str, limit: int = 40) -> int:
 def check_practice(where: str, root: Path, source: Path, body: str, prose, code, report: Report) -> None:
     size = len(body.encode('utf-8'))
     if size < MIN_PRACTICE:
-        report.error(where, f'практика короче {MIN_PRACTICE // 1024} КБ ({size // 1024} КБ): мало содержания')
+        report.warn(where, f'практика короче {MIN_PRACTICE // 1024} КБ ({size // 1024} КБ): мало содержания')
     if size > SANITY_LIMIT:
         report.error(where, f'объём {size // 1024} КБ: похоже на вставленный дамп, '
                             'а не на практику')

@@ -77,6 +77,7 @@ description: Создаёт рабочую программу ПМ или УД �
    schema: 1
    documents:
      - id: "fgos-09-02-07"
+       kind: "fgos"
        title: "ФГОС СПО по специальности 09.02.07"
        number: "..."
        date: "..."

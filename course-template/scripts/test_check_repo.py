@@ -14,7 +14,7 @@ import yaml
 GATE = Path(__file__).with_name("check_repo.py")
 
 DIRS = [
-    "syllabus", "syllabus/normative", "course", "projects", "templates",
+    "syllabus", "syllabus/normative", "course", "solutions", "templates",
     ".agents/skills", ".opencode/agents", ".github/workflows",
 ]
 FILES = [

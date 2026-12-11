@@ -26,7 +26,7 @@ REQUIRED_DIRS = [
     "syllabus",
     "syllabus/normative",
     "course",
-    "projects",
+    "solutions",
     "templates",
     ".agents/skills",
     ".opencode/agents",

@@ -7,8 +7,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -84,6 +86,13 @@ class Repo:
         (self.root / "docs" / "reviews" / "plan").mkdir(parents=True)
         (self.root / "docs/reviews/plan/review.md").write_text(
             report("да", "plan.yml", sha(PLAN)), encoding="utf-8"
+        )
+        (self.root / "docs/approvals.yml").write_text(
+            "schema: 1\napprovals:\n  plan:\n"
+            "    approved_by: \"Тестовый преподаватель\"\n"
+            "    approved_at: \"2026-12-01\"\n"
+            f"    object_sha: {sha(PLAN)}\n",
+            encoding="utf-8",
         )
         (self.root / "course/chapter-01/lecture-01.md").write_text(LESSON, encoding="utf-8")
         (self.root / "course/chapter-01/practice-01.md").write_text(PRACTICE, encoding="utf-8")
@@ -685,6 +694,17 @@ class ReportIdentityTest(unittest.TestCase):
         )
         self.assertEqual("rejected", state)
 
+    def test_after_fixes_verdict_requires_rework(self) -> None:
+        self.write(
+            "docs/reviews/1-l1/review.md",
+            report("после исправлений", "course/chapter-01/lecture-01.md", sha(LESSON)),
+        )
+        state, reason = self.pipeline.lesson_state(
+            "1-l1", "course/chapter-01/lecture-01.md", "lecture", False, True, ""
+        )
+        self.assertEqual("unverified", state)
+        self.assertIn("исправ", reason)
+
     def test_student_run_id_is_exact(self) -> None:
         self.write(
             "docs/practice-01-review.md",
@@ -756,6 +776,60 @@ class ReportIdentityTest(unittest.TestCase):
             report("да", "plan.yml", sha(PLAN)),
         )
         self.assertTrue(self.pipeline.stage3_ready()[0])
+
+    def test_plan_requires_teacher_approval(self) -> None:
+        self.write("plan.yml", PLAN)
+        self.write(
+            "docs/reviews/plan/review.md",
+            report("да", "plan.yml", sha(PLAN)),
+        )
+        self.assertFalse(self.pipeline.stage_done(3))
+        target = self.pipeline.locate_target()
+        self.assertIsNotNone(target)
+        self.assertEqual(3, target.stage)
+        self.assertTrue(target.awaiting_approval)
+        self.assertEqual("plan", target.approval_key)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, self.pipeline.approve_command("plan", "Иванов И.И."))
+        self.assertTrue(self.pipeline.stage_done(3))
+
+    def test_approval_is_stale_after_plan_changes(self) -> None:
+        self.write("plan.yml", PLAN)
+        self.write("docs/reviews/plan/review.md", report("да", "plan.yml", sha(PLAN)))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, self.pipeline.approve_command("plan", "Иванов И.И."))
+        changed = PLAN + "\n# изменение\n"
+        self.write("plan.yml", changed)
+        self.write("docs/reviews/plan/review.md", report("да", "plan.yml", sha(changed)))
+        self.assertTrue(self.pipeline.stage3_ready()[0])
+        self.assertFalse(self.pipeline.stage_done(3))
+        ok, reason = self.pipeline.approval_ready("plan")
+        self.assertFalse(ok)
+        self.assertIn("устарело", reason)
+
+    def test_approve_requires_methodist_report(self) -> None:
+        self.write("plan.yml", PLAN)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(1, self.pipeline.approve_command("plan", "Иванов И.И."))
+        self.assertFalse((self.root / "docs/approvals.yml").exists())
+
+    def test_approve_cli_writes_approval_with_current_sha(self) -> None:
+        self.write("plan.yml", PLAN)
+        self.write("docs/reviews/plan/review.md", report("да", "plan.yml", sha(PLAN)))
+        missing = subprocess.run(
+            [sys.executable, str(PIPELINE), "approve", "plan"],
+            cwd=self.root, text=True, capture_output=True,
+        )
+        self.assertEqual(2, missing.returncode)
+        result = subprocess.run(
+            [sys.executable, str(PIPELINE), "approve", "plan", "--by", "Иванов И.И."],
+            cwd=self.root, text=True, capture_output=True,
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        text = (self.root / "docs/approvals.yml").read_text(encoding="utf-8")
+        self.assertIn("plan:", text)
+        self.assertIn("Иванов И.И.", text)
+        self.assertIn(sha(PLAN), text)
 
     def test_umk_requires_methodist_report(self) -> None:
         self.write("dist/umk/umk.md", "# УМК\n")

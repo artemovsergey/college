@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 import yaml
@@ -19,6 +20,23 @@ GATE = Path(__file__).with_name("preflight.py")
 def write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+
+
+def write_docx(path: Path, document: str = "<w:document/>") -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("word/document.xml", document)
+
+
+def write_document(path: Path, text: str = "x" * 600) -> None:
+    if path.suffix.lower() == ".docx":
+        write_docx(path)
+    elif path.suffix.lower() == ".pdf":
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"%PDF-1.4\n" + text.encode("utf-8"))
+    else:
+        write(path, text)
 
 
 class PreflightTest(unittest.TestCase):
@@ -35,7 +53,7 @@ class PreflightTest(unittest.TestCase):
                 "specialty": "09.02.07",
             }
         }, allow_unicode=True))
-        write(self.root / "templates" / "rp-pm.docx", "docx")
+        write_docx(self.root / "templates" / "rp-pm.docx")
         self.write_normative([])
 
     def write_normative(self, documents: list[dict]) -> None:
@@ -44,7 +62,7 @@ class PreflightTest(unittest.TestCase):
         ))
 
     def add_doc(self, doc_id: str, title: str, file: str, **extra) -> dict:
-        write(self.root / file, "x" * 600)
+        write_document(self.root / file)
         doc = {
             "id": doc_id,
             "title": title,
@@ -158,6 +176,22 @@ class PreflightTest(unittest.TestCase):
         result = self.run_gate()
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("есть планы", result.stdout)
+
+    def test_explicit_kind_finds_document_without_keywords(self) -> None:
+        docs = [
+            self.add_doc("doc-1", "Документ", "syllabus/normative/secret.txt", kind="fgos"),
+            self.add_doc("plan-1", "Учебный план", "syllabus/normative/plan.docx"),
+        ]
+        self.write_normative(docs)
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("нет документа: ФГОС", result.stdout)
+
+    def test_broken_rp_template_blocks(self) -> None:
+        (self.root / "templates" / "rp-pm.docx").write_bytes(b"not a zip")
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("не читается", result.stdout)
 
     def test_default_materials_repo_is_sibling_college(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

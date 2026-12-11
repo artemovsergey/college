@@ -41,7 +41,7 @@ course-<slug>/
 │  ├─ presentation-NN.md
 │  ├─ test-NN.yaml
 │  └─ assets/
-├─ projects/
+├─ solutions/
 ├─ templates/
 ├─ .agents/skills/
 ├─ .opencode/agents/

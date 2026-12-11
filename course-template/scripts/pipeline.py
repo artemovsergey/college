@@ -67,12 +67,18 @@ STATES = (
 # Статусы, при которых материал нельзя считать готовым (для `audit`).
 BLOCKING_STATES = ("unverified", "rejected", "stale", "awaiting-student")
 PRACTICE_KINDS = ("practice", "selfwork", "lab")
-OK_VERDICTS = ("да", "после исправлений", "ok", "yes", "прошёл", "прошла")
+OK_VERDICTS = ("да", "ok", "yes", "прошёл", "прошла")
 # Проверяющий — независимая роль. Отчёт исполнителя («закрыл свои же находки»)
 # не переводит материал в reviewed: это и есть то ложное зелёное, из-за которого
 # ревью перестаёт что-либо значить.
 TRUSTED_REVIEWER = re.compile(r"methodist|методист", re.I)
 REVIEW_FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
+APPROVALS_FILE = "docs/approvals.yml"
+APPROVAL_OBJECTS = {
+    "rp": "syllabus/rp.md",
+    "ktp": "syllabus/ktp.md",
+    "plan": "plan.yml",
+}
 
 # Этапы пайплайна: номер → название. Порядок важен для возврата назад.
 STAGE_TITLES = {
@@ -133,6 +139,8 @@ class Target:
     report_key: str = ""
     rubric: str = ""
     kind: str = ""
+    approval_key: str = ""
+    awaiting_approval: bool = False
     gates: list[str] = field(default_factory=list)
     review: bool = False
     student: bool = False
@@ -277,6 +285,11 @@ def report_state(report: Path, material: Path) -> tuple[str, str]:
     tail = f"; возврат: {return_to}" if return_to and return_to != "none" else ""
 
     verdict = str(head.get("verdict", "")).strip().lower()
+    if verdict == "после исправлений":
+        return "unverified", (
+            f"{report.name}: методист вернул на исправления — "
+            "нужна правка и перепроверка"
+        )
     if verdict and verdict not in OK_VERDICTS:
         return "rejected", f"{report.name}: вердикт «{head.get('verdict')}»{tail}"
     if not verdict:
@@ -646,6 +659,82 @@ def review_ready(object_rel: str, stem: str, key: str = "") -> tuple[bool, str]:
     return state == "reviewed", reason
 
 
+def approval_ready(key: str) -> tuple[bool, str]:
+    """Утверждение преподавателя привязано к текущей версии артефакта."""
+    object_rel = APPROVAL_OBJECTS.get(key)
+    if not object_rel:
+        return False, f"неизвестный артефакт утверждения: {key}"
+    material = ROOT / object_rel
+    if not material.exists():
+        return False, f"нет файла {object_rel}"
+    path = ROOT / APPROVALS_FILE
+    if not path.exists():
+        return False, "нет утверждения преподавателя"
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except Exception as exc:  # noqa: BLE001
+        return False, f"{APPROVALS_FILE}: не парсится ({exc})"
+    items = data.get("approvals") if isinstance(data, dict) else {}
+    if not isinstance(items, dict):
+        items = {}
+    entry = items.get(key)
+    if not isinstance(entry, dict):
+        return False, f"нет утверждения преподавателя для {key}"
+    by = str(entry.get("approved_by", "")).strip()
+    at = str(entry.get("approved_at", "")).strip()
+    declared = str(entry.get("object_sha", "")).strip()
+    if not by or not at or not declared:
+        return False, f"утверждение для {key} неполное"
+    actual = file_sha(material)
+    if declared != actual:
+        return False, f"утверждение для {key} устарело — объект изменился"
+    return True, f"{key} утверждён: {by} ({at})"
+
+
+def approve_command(key: str, by: str) -> int:
+    """Записать утверждение преподавателя для rp/ktp/plan."""
+    if key not in APPROVAL_OBJECTS:
+        print(f"ERROR: утверждать можно только {', '.join(APPROVAL_OBJECTS)}")
+        return 2
+    by = by.strip()
+    if not by:
+        print("ERROR: укажите преподавателя: --by \"ФИО\"")
+        return 2
+    checks = {1: stage1_ready, 2: stage2_ready, 3: stage3_ready}
+    stage = {"rp": 1, "ktp": 2, "plan": 3}[key]
+    ok, reason = checks[stage]()
+    if not ok:
+        print(f"ERROR: {reason}")
+        return 1
+    object_rel = APPROVAL_OBJECTS[key]
+    material = ROOT / object_rel
+    path = ROOT / APPROVALS_FILE
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except Exception as exc:  # noqa: BLE001
+        print(f"ERROR: {APPROVALS_FILE}: не парсится ({exc})")
+        return 1
+    if not isinstance(data, dict):
+        data = {}
+    items = data.get("approvals")
+    if not isinstance(items, dict):
+        items = {}
+    items[key] = {
+        "approved_by": by,
+        "approved_at": dt.date.today().isoformat(),
+        "object_sha": file_sha(material),
+    }
+    data["schema"] = 1
+    data["approvals"] = items
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
+        encoding="utf-8",
+    )
+    print(f"OK: {key} утверждён — {by}")
+    return 0
+
+
 def repo_ready() -> tuple[bool, str]:
     """Этап 1 закрыт ровно тогда, когда его ворота check_repo.py зелёные."""
     checker = Path(__file__).resolve().with_name("check_repo.py")
@@ -715,6 +804,11 @@ def target_for_stage(stage: int) -> Target:
         )
     if stage == 1:
         ok, reason = stage1_ready()
+        approved, approval_reason = (True, "")
+        if ok:
+            approved, approval_reason = approval_ready("rp")
+            if not approved:
+                reason = approval_reason
         return Target(
             1,
             "rp",
@@ -728,9 +822,16 @@ def target_for_stage(stage: int) -> Target:
             rubric="rp-ktp@1",
             gates=["python3 scripts/preflight.py"],
             review=True,
+            approval_key="rp",
+            awaiting_approval=ok and not approved,
         )
     if stage == 2:
         ok, reason = stage2_ready()
+        approved, approval_reason = (True, "")
+        if ok:
+            approved, approval_reason = approval_ready("ktp")
+            if not approved:
+                reason = approval_reason
         return Target(
             2,
             "ktp",
@@ -744,9 +845,16 @@ def target_for_stage(stage: int) -> Target:
             rubric="rp-ktp@1",
             gates=["python3 scripts/check_ktp.py"],
             review=True,
+            approval_key="ktp",
+            awaiting_approval=ok and not approved,
         )
     if stage == 3:
         ok, reason = stage3_ready()
+        approved, approval_reason = (True, "")
+        if ok:
+            approved, approval_reason = approval_ready("plan")
+            if not approved:
+                reason = approval_reason
         return Target(
             3,
             "plan",
@@ -763,6 +871,8 @@ def target_for_stage(stage: int) -> Target:
                 "python3 scripts/pipeline.py check",
             ],
             review=True,
+            approval_key="plan",
+            awaiting_approval=ok and not approved,
         )
     if stage == 4:
         target = material_target()
@@ -943,7 +1053,7 @@ def locate_target(
         return target_for_key(lesson_filter)
     if stage_filter is not None:
         if stage_filter == 4:
-            if not stage3_ready()[0]:
+            if not stage_done(3):
                 return target_for_stage(3)
             return material_target()
         return target_for_stage(stage_filter)
@@ -953,11 +1063,17 @@ def locate_target(
             return target_for_stage(0)
         if not stage1_ready()[0]:
             return target_for_stage(1)
+        if not approval_ready("rp")[0]:
+            return target_for_stage(1)
         if not stage2_ready()[0]:
+            return target_for_stage(2)
+        if not approval_ready("ktp")[0]:
             return target_for_stage(2)
         return target_for_stage(3)
 
     if not stage3_ready()[0]:
+        return target_for_stage(3)
+    if not approval_ready("plan")[0]:
         return target_for_stage(3)
 
     target = material_target()
@@ -1011,13 +1127,13 @@ def stage_done(stage: int) -> bool:
     if stage == 0:
         return repo_ready()[0]
     if stage == 1:
-        return stage1_ready()[0]
+        return stage1_ready()[0] and approval_ready("rp")[0]
     if stage == 2:
-        return stage2_ready()[0]
+        return stage2_ready()[0] and approval_ready("ktp")[0]
     if stage == 3:
-        return stage3_ready()[0]
+        return stage3_ready()[0] and approval_ready("plan")[0]
     if stage == 4:
-        return bool(plan_lessons()) and stage3_ready()[0] and material_target() is None
+        return bool(plan_lessons()) and stage_done(3) and material_target() is None
     if stage == 5:
         return stage5_ready()[0]
     if stage == 6:
@@ -1640,6 +1756,12 @@ def print_target(target: Target) -> None:
         print("Сборщики: " + ", ".join(builders))
     if target.student:
         print("Дополнительно: методист проходит практику по тексту")
+    if target.awaiting_approval:
+        print("Ожидает: утверждение преподавателя")
+        print(
+            "  python3 scripts/pipeline.py approve "
+            f"{target.approval_key} --by \"ФИО\""
+        )
     if target.gates:
         print("Ворота этапа:")
         for gate in target.gates:
@@ -2028,6 +2150,17 @@ def _run_loop(
                 print("Пайплайн: все этапы пройдены, публикация собрана")
             return 0
 
+        if target.awaiting_approval:
+            print_target(target)
+            write_run_state(
+                phase="waiting",
+                stage=target.stage,
+                key=target.key,
+                attempt=0,
+                max_attempts=max_attempts,
+            )
+            return 0
+
         key = target.key
         attempts[key] = attempts.get(key, 0) + 1
         attempt = attempts[key]
@@ -2276,7 +2409,7 @@ def _run_loop(
         )
         if done:
             print(f"ЭТАП ПРОЙДЕН: {target.key} — {reason or 'готово'}")
-            if target.stage <= 3:
+            if target.stage == 0:
                 write_run_state(
                     phase="waiting",
                     stage=target.stage,
@@ -2289,6 +2422,26 @@ def _run_loop(
                     f"утверждает преподаватель; следующий запуск продолжит дальше."
                 )
                 return 0
+            if target.stage in (1, 2, 3):
+                approved, approval_reason = approval_ready(target.approval_key)
+                if not approved:
+                    write_run_state(
+                        phase="waiting",
+                        stage=target.stage,
+                        key=key,
+                        attempt=attempt,
+                        max_attempts=max_attempts,
+                    )
+                    print(
+                        f"Этап {stage_no(target.stage)} проверен методистом. "
+                        f"Утверждает преподаватель: {approval_reason}."
+                    )
+                    print(
+                        "  python3 scripts/pipeline.py approve "
+                        f"{target.approval_key} --by \"ФИО\""
+                    )
+                    return 0
+                print(f"Утверждение преподавателя: {approval_reason}")
             if once:
                 return 0
             continue
@@ -2363,6 +2516,7 @@ def parse_cli(argv: list[str]) -> tuple[str | None, dict[str, Any], list[str]]:
         "--agent-cmd",
         "--stage",
         "--lesson",
+        "--by",
     }
     command: str | None = None
     opts: dict[str, Any] = {}
@@ -2418,17 +2572,19 @@ def main() -> int:
         "--agent-cmd",
         "--stage",
         "--lesson",
+        "--by",
         "--help",
     }
     unknown = set(opts) - known
     usage = (
         "usage: python3 scripts/pipeline.py "
-        "check|status|audit|next|run|state|sha [опции]\n"
+        "check|status|audit|next|run|state|sha|approve [опции]\n"
         "  next [--apply]\n"
         "  status [--json]\n"
         "  audit [--no-strict]\n"
         "  state [--json]\n"
         "  sha <файл>\n"
+        "  approve <rp|ktp|plan> --by \"ФИО\"\n"
         "  run [--yes] [--once] [--dry-run] [--stage 1..7] [--lesson <id>]\n"
         "      [--max-attempts 3] [--max-steps 60] [--timeout 3600]\n"
         "      [--agent-cmd opencode]"
@@ -2446,6 +2602,11 @@ def main() -> int:
             print(usage)
             return 2
         return sha_command(positionals[0])
+    if command == "approve":
+        if len(positionals) != 1 or "--by" not in opts:
+            print(usage)
+            return 2
+        return approve_command(positionals[0], str(opts["--by"]))
     if positionals:
         print(f"ERROR: лишние аргументы: {' '.join(positionals)}")
         print(usage)

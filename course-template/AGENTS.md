@@ -48,7 +48,7 @@ course-<slug>/
 │     ├─ presentation-01.md
 │     ├─ test-01.yaml
 │     └─ assets/
-├─ projects/                # сквозные проекты и эталоны
+├─ solutions/               # эталоны и тесты практик
 ├─ templates/               # Word-шаблоны РП, КТП, титула, тема презентации
 ├─ dist/                    # собранные УМК, сайт, PDF, PPTX (коммитятся)
 ├─ .agents/skills/          # скиллы, переносимые между оболочками
@@ -101,6 +101,7 @@ course-<slug>/
 | Материал | `methodist-agent`, рубрика `material-lecture` / `material-practice` / `material-presentation` + `scripts/check_materials.py` + `scripts/exec_examples.py` + прогон в режиме студента | оценки по шкале 1–5 не ниже порогов; стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
 | УМК | `methodist-agent`, рубрика `_shared/rubrics/umk-layout.md` + `scripts/build_umk.py` | титул заполнен, состав выпуска перечислен, приложения и источники на месте; сборка без ошибок |
 | Публикация | CI + `scripts/check_links.py` | сайт собран из тех же Markdown, PDF напечатан из сайта, битых локальных ссылок нет |
+| Утверждение | преподаватель + `scripts/pipeline.py approve` | РП, КТП и план утверждены, `object_sha` совпадает с текущим файлом |
 | Статусы | `scripts/pipeline.py audit` | ни одного материала в `unverified`, `rejected`, `stale` или `awaiting-student`: проверка привязана к версии текста |
 | Единство правил | `scripts/check_docs_drift.py` | рубрика не скопирована в агента или скилл, конфиги не разошлись, отчёты ссылаются на актуальную рубрику |
 
@@ -110,8 +111,8 @@ course-<slug>/
 Провал ворот не пропускает этап: `scripts/pipeline.py run` возвращает артефакт
 на доработку, а если в отчёте методиста указан `return_to` — на более ранний
 этап. После трёх попыток цикл останавливается и пишет `docs/pipeline-blocked.md`.
-Этапы 1–4 после успеха ждут утверждения преподавателя, этапы 5–7 продолжаются
-автоматически.
+РП, КТП и план после успеха ждут утверждения преподавателя, этапы 5–7
+продолжаются автоматически.
 
 ## 5. Правила
 
@@ -166,6 +167,7 @@ course-<slug>/
 | Строгий аудит статусов | `python3 scripts/pipeline.py audit` (`--no-strict` — мягкий режим) |
 | Что делать дальше | `python3 scripts/pipeline.py next` (`--apply` — с прогоном ворот) |
 | Цикл до готовности | `python3 scripts/pipeline.py run --yes` (`--once`, `--stage`, `--lesson`, `--dry-run`) |
+| Утвердить РП, КТП или план | `python3 scripts/pipeline.py approve <rp\|ktp\|plan> --by "ФИО"` |
 | Отпечаток файла для `object_sha` | `python3 scripts/pipeline.py sha <файл>` |
 | РП ↔ КТП | `python3 scripts/check_ktp.py` |
 | Материалы (корень репозитория) | `python3 scripts/check_materials.py .` |
