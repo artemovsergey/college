@@ -3,7 +3,7 @@
 # .github/workflows/quality.yml (inputs.lycheeVersion).
 # Локальный прогон:
 #   docker run --rm -v "$PWD":/repo -w /repo lycheeverse/lychee:0.24.2 \
-#     --config /repo/lychee.toml --no-progress './**/*.md'
+#     --config lychee.toml --no-progress './**/*.md'
 
 max_retries = 2
 retry_wait_time = 2

@@ -2,7 +2,7 @@
 """Собирает УМК из готовых материалов курса.
 
 Запуск из корня репозитория предмета:
-    python3 scripts/build_umk.py            # dist/umk/umk.md + .docx + .pdf
+    python3 scripts/build_umk.py            # dist/umk/umk.md + .docx
     python3 scripts/build_umk.py --md-only  # только Markdown
 
 Состав — по Положению об УМК (раздел 7): титульный лист, нормативно-правовое

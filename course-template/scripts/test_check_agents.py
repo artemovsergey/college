@@ -15,6 +15,17 @@ import unittest
 from pathlib import Path
 
 GATE = Path(__file__).with_name("check_agents.py")
+SKILLS = (
+    "init-course-repository",
+    "create-rp",
+    "create-ktp",
+    "build-course-plan",
+    "write-deep-lecture",
+    "write-guided-practice",
+    "build-presentation",
+    "build-presentation-board",
+    "assemble-umk",
+)
 
 REGISTRY = """\
 schema: 1
@@ -46,6 +57,10 @@ class AgentRegistryTest(unittest.TestCase):
         self.agents = self.root / ".opencode" / "agents"
         self.agents.mkdir(parents=True)
         (self.agents / "models.yml").write_text(REGISTRY, encoding="utf-8")
+        for skill in SKILLS:
+            path = self.root / ".agents" / "skills" / skill / "SKILL.md"
+            path.parent.mkdir(parents=True)
+            path.write_text("# Скилл\n", encoding="utf-8")
         self.write_agent("architect", "opencode-go/deepseek-v4-pro")
         self.write_agent("writer", "opencode-go/deepseek-v4.1-flash")
         self.write_agent("reviewer", "opencode-go/kimi-k3.1-pro")
@@ -86,6 +101,12 @@ class AgentRegistryTest(unittest.TestCase):
         result = self.run_gate("--expect", "opencode-go/deepseek-v4.1-flash")
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("ожидалась модель", result.stdout)
+
+    def test_missing_skill_file_fails(self) -> None:
+        (self.root / ".agents" / "skills" / "create-rp" / "SKILL.md").unlink()
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("create-rp", result.stdout)
 
 
 if __name__ == "__main__":

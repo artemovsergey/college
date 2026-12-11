@@ -177,7 +177,7 @@ course-<slug>/
 | Ссылки | `python3 scripts/check_links.py` |
 | Сборка УМК | `python3 scripts/build_umk.py` |
 | Сайт и PDF | `python3 scripts/build_site.py --no-pdf` |
-| Тесты ворот | `python3 scripts/test_pipeline_state.py`, `python3 scripts/test_docs_drift.py`, `python3 scripts/test_check_materials.py`, `python3 scripts/test_check_repo.py`, `python3 scripts/test_preflight.py` |
+| Тесты ворот | `python3 scripts/test_pipeline_state.py`, `python3 scripts/test_docs_drift.py`, `python3 scripts/test_check_materials.py`, `python3 scripts/test_check_repo.py`, `python3 scripts/test_preflight.py`, `python3 scripts/test_exec_examples.py` |
 
 Модель ни одна из команд не запускает: содержание пишут агенты, проверяют
 скрипты. Это разделение — не бюрократия, а то, что делает проверку

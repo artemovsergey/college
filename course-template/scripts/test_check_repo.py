@@ -181,6 +181,12 @@ documents:
         self.assertIn("__pycache__", result.stdout)
         self.assertIn(".env", result.stdout)
 
+    def test_secret_in_agent_directory_fails(self) -> None:
+        write(self.root / ".agents" / "note.md", "token: ghp_" + "a" * 20 + "\n")
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn(".agents/note.md", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

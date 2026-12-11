@@ -20,6 +20,17 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 MODEL = re.compile(r"^model:\s*(\S+)\s*$", re.MULTILINE)
 REGISTRY = Path(".opencode") / "agents" / "models.yml"
+REQUIRED_SKILLS = (
+    "init-course-repository",
+    "create-rp",
+    "create-ktp",
+    "build-course-plan",
+    "write-deep-lecture",
+    "write-guided-practice",
+    "build-presentation",
+    "build-presentation-board",
+    "assemble-umk",
+)
 
 
 def agent_files(root: Path) -> list[Path]:
@@ -99,6 +110,17 @@ def main() -> int:
         for name in sorted(set(registry) - project_agents):
             print(f"ERROR: {name}: описан в models.yml, но агента нет в .opencode/agents")
             errors += 1
+
+    skills_dir = root / ".agents" / "skills"
+    for skill in REQUIRED_SKILLS:
+        if not (skills_dir / skill / "SKILL.md").is_file():
+            print(f"ERROR: скилл {skill}: нет .agents/skills/{skill}/SKILL.md")
+            errors += 1
+    if skills_dir.is_dir():
+        for path in sorted(skills_dir.iterdir()):
+            if path.is_dir() and not path.name.startswith("_") and not (path / "SKILL.md").is_file():
+                print(f"ERROR: скилл {path.name}: нет SKILL.md")
+                errors += 1
 
     if args.expect and errors:
         print(f"\nERROR: ожидалась модель {args.expect}")

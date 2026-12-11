@@ -98,7 +98,7 @@ GitHub) → официальный источник в интернете → п
 | 2. РП | `course-architect-agent` / `create-rp` | нормативка, шаблон РП, часы, компетенции | `rp.yml`, `rp.md`, `rp.docx`, `normative.yml`, матрица | часы, ПК/ОК, разделы шаблона, нет `{{ }}`/`TODO`, методист «РП/КТП» |
 | 3. КТП | `course-architect-agent` / `create-ktp` | утверждённая РП, семестр, группа, шаблон КТП | `ktp.yml`, `ktp.md`, `ktp.docx`, заготовки | часы семестра, практика после лекции, нет раздела без практики, методист |
 | 4. План | `course-architect-agent` / `build-course-plan` | `course.yaml`, `ktp.yml`, заготовки, outcomes | `plan.yml`, `README.md`, `docs/plan-notes.md` | `build_plan.py --check` без E, расхождения с КТП объяснены, `build_readme.py --check` зелёный, методист по `course-plan` |
-| 5. Материалы | `content-agent` / скилл по `kind` | занятие из `plan.yml`, лекция-пререквизит | `course/**/*.md`, `solutions/practice-NN/`, `presentations/...` | `check_materials.py`, `exec_examples.py`, тесты эталона зелёные, методист по рубрике со шкалой, для практики — прогон `methodist-agent` (режим студента) |
+| 5. Материалы | `content-agent` / скилл по `kind` | занятие из `plan.yml`, лекция-пререквизит | `course/**/*.md`, `course/**/presentation-*.md`, `solutions/practice-NN/` | `check_materials.py`, `exec_examples.py`, тесты эталона зелёные, методист по рубрике со шкалой, для практики — прогон `methodist-agent` (режим студента) |
 | 6. УМК | `methodist-agent` / `build_umk.py` + `umk-layout` | материалы, `plan.yml`, `ktp.yml`, `rp.md`, `ktp.md`, `templates/titlepage.md` | `dist/umk/umk.md`, `umk.docx`, приложения | `scripts/build_umk.py` без ERROR, титул заполнен, состав выпуска перечислен, методист по `umk-layout` |
 | 7. Публикация | CI / вручную | `dist/`, материалы Markdown | `dist/site/` (страницы курса), `dist/pdf/*.pdf`, `dist/umk/umk.pdf`, `dist/presentations/*.pptx`, `*.pdf` | `scripts/pipeline.py audit` без проблем, `scripts/build_site.py` собирает сайт, `scripts/check_links.py` не находит битых ссылок, PPTX проходит `check_presentation_layout.py` |
 
@@ -280,7 +280,7 @@ python3 scripts/pipeline.py run --yes --once       # ровно одна поп�
 следующие занятия и сборку автоматически. Запуск платной модели происходит
 только по явному `--yes`; без него `run` печатает шаг и команду. `--dry-run`
 делает то же принудительно. `--max-attempts` (по умолчанию 3), `--max-steps`
-(60), `--timeout` (1800 с) и `--agent-cmd` ограничивают и перенастраивают цикл.
+(60), `--timeout` (3600 с) и `--agent-cmd` ограничивают и перенастраивают цикл.
 
 Отпечаток файла для `object_sha` печатает отдельная команда:
 

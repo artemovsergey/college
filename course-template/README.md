@@ -56,4 +56,4 @@ CI запускает тесты ворот, проверку агентов, К
 ## Требования
 
 Python 3.12, `pyyaml`; для DOCX/PPTX — `python-docx`, `python-pptx`; для
-презентаций — Node.js. Точный набор — в `TOOLING.md`.
+презентаций — `python-pptx` и LibreOffice. Точный набор — в `TOOLING.md`.
