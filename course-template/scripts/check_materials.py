@@ -675,7 +675,7 @@ def main(argv: list[str]) -> int:
         if kind == 'lecture':
             check_lecture(where, root, source, body, prose, code, report)
             presentation = presentation_path(root, lesson)
-            # Презентация — результат отдельной роли (presenter-agent). Пока
+            # Презентация — результат отдельной роли (content-agent). Пока
             # презентация не написана, отсутствие файла не ошибка лекции:
             # иначе лекция не может пройти ворота своего этапа.
             if presentation and not presentation.exists():

@@ -37,7 +37,7 @@ course-<slug>/
 │  ├─ normative.yml
 │  ├─ sources.yml
 │  ├─ outcomes.yml
-│  ├─ competency-matrix.md
+│  ├─ competency-matrix.md   # создаётся create-rp на этапе РП
 │  └─ normative/            # ФГОС, профстандарт, учебный план
 ├─ course/
 │  └─ chapter-01/
@@ -76,18 +76,12 @@ course-<slug>/
 | Методист | `methodist-agent` | — | отчёт по рубрике, без правки материалов |
 | Слепой студент | `methodist-agent` (режим студента) | — | `docs/student-run-<id>.md` |
 
-Модель — настройка, а не часть содержания. Она задаётся профилем в
-`.agents/model-profiles.yml` и применяется
-`python3 scripts/set_agents_model.py --profile <имя>`; в репозитории и в
-`~/.config/opencode/agents/` модели продублированы, скрипт правит оба места.
-Требования к модели, поведение без vision и shell, протокол сравнения моделей —
-`docs/model-portability.md`. Менять модель роли — решение преподавателя.
+Модель явно записана в каждом `.opencode/agents/*.md`; сейчас все три агента
+работают на `opencode-go/deepseek-v4.1-flash`. Проверка —
+`python3 scripts/check_agents.py --expect opencode-go/deepseek-v4.1-flash`.
 
-Сейчас все три агента запускаются на одной бесплатной тестовой модели
-`opencode-go/deepseek-v4.1-flash`. Модель явно записана в каждом
-`.opencode/agents/*.md`; профили `deepseek`, `now`, `quality`, `hybrid`
-лежат в `.agents/model-profiles.yml` и пока не применяются. Разводить модели
-по ролям будем следующим этапом.
+На этапе 1 все вопросы задаются одной формой `question`; файлы создаются
+только после подтверждения сводки.
 
 Новый инструмент или агент вводится только после измерения «с ним / без него».
 Проверка остаётся на границе этапа, а не после каждого действия агента;
@@ -97,10 +91,10 @@ course-<slug>/
 
 | Этап | Кто проверяет | Критерий |
 |------|---------------|----------|
-| Репозиторий | `course-architect-agent` | структура на месте, `course.yaml` заполнен, секретов нет |
+| Репозиторий | `course-architect-agent` | структура на месте, обязательные поля `course.yaml`, часы сходятся, секретов нет; нормативка — предупреждения |
 | РП | `methodist-agent`, рубрика `_shared/rubrics/rp-ktp.md` | часы сходятся, компетенции покрыты, разделы шаблона на месте, нет `{{ }}` и `TODO` |
 | КТП | `methodist-agent`, рубрика `_shared/rubrics/rp-ktp.md` | часы семестра сходятся, практика идёт после лекции-опоры, нет раздела без практики |
-| Входной контроль | `course-architect-agent` + `scripts/preflight.py` | ФГОС, учебный план и шаблон РП на месте и читаются; у каждого документа помечен источник (`repo`/`user`/`internet`) и дата сверки |
+| Входной контроль перед РП | `course-architect-agent` + `scripts/preflight.py` | ФГОС, учебный план и шаблон РП на месте и читаются; у каждого документа помечен источник (`repo`/`user`/`internet`) и дата сверки |
 | КТП ↔ РП | `scripts/check_ktp.py` | часы по видам сходятся, компетенции МДК покрыты, практика не раньше лекции-опоры |
 | Материал | `methodist-agent`, рубрика `material-lecture` / `material-practice` / `material-presentation` + `scripts/check_materials.py` + `scripts/exec_examples.py` + прогон в режиме студента | оценки по шкале 1–5 не ниже порогов; стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
 | УМК | `methodist-agent`, рубрика «оформление» + `scripts/build_umk.py` | титул заполнен, состав выпуска перечислен, приложения и источники на месте; сборка без ошибок |
@@ -180,9 +174,7 @@ course-<slug>/
 | Ссылки | `python3 scripts/check_links.py` |
 | Сборка УМК | `python3 scripts/build_umk.py` |
 | Сайт и PDF | `python3 scripts/build_site.py --no-pdf` |
-| Замеры качества | `python3 scripts/eval.py list|show|score|report` |
-| Учёт стоимости | `python3 scripts/cost.py collect|add|report` |
-| Тесты ворот | `python3 scripts/test_pipeline_state.py`, `python3 scripts/test_docs_drift.py`, `python3 scripts/test_check_materials.py` |
+| Тесты ворот | `python3 scripts/test_pipeline_state.py`, `python3 scripts/test_docs_drift.py`, `python3 scripts/test_check_materials.py`, `python3 scripts/test_check_repo.py`, `python3 scripts/test_preflight.py` |
 
 Модель ни одна из команд не запускает: содержание пишут агенты, проверяют
 скрипты. Это разделение — не бюрократия, а то, что делает проверку

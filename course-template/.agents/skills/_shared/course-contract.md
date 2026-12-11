@@ -32,7 +32,7 @@ course-<slug>/
 │  ├─ normative.yml
 │  ├─ sources.yml
 │  ├─ outcomes.yml
-│  ├─ competency-matrix.md
+│  ├─ competency-matrix.md   # создаётся create-rp на этапе РП
 │  └─ normative/
 ├─ course/chapter-NN/
 │  ├─ lecture-NN.md
@@ -86,13 +86,13 @@ course-<slug>/
   30.11.2026). Код в `ktp.yml` и frontmatter может отсутствовать или быть
   неполным: сборка плана выдаёт предупреждение, а не отказ, и материал из-за
   этого не блокируется.
-- Матрица `syllabus/competency-matrix.md` и проверка покрытия включаются,
-  когда привязка станет требованием.
+- Матрица `syllabus/competency-matrix.md` создаётся `create-rp` на этапе РП;
+  проверка покрытия включается, когда привязка станет требованием.
 
 ## DOCX
 
-- Шаблоны колледжа лежат в `templates/rp.docx` и `templates/ktp.docx`.
-- Старый `.doc` сначала конвертируется в `.docx` через LibreOffice.
+- Шаблоны колледжа лежат в `templates/rp-pm.docx`, `templates/rp-ud.docx` и
+  `templates/ktp.docx`.
 - Сборка — через `docxtpl` или `python-docx`. Если в шаблоне нет placeholders,
   допустима сборка из Markdown с сохранением структуры; отклонение фиксируется
   в отчёте, а не выдаётся за точный бланк.
