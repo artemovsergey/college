@@ -601,7 +601,7 @@ def main(argv: list[str]) -> int:
 
     plan = yaml.safe_load(plan_path.read_text(encoding='utf-8')) or {}
     if not plan.get('sections'):
-        print('SKIP: plan.yml без разделов — этап 3 не начат, материалов ещё нет')
+        print('SKIP: plan.yml без разделов — этап 4 не начат, материалов ещё нет')
         return 0
     report = Report()
     lessons = [lesson for section in plan.get('sections', []) for lesson in section.get('lessons', [])]

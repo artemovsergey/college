@@ -396,7 +396,7 @@ def check() -> int:
 
     sections = plan.get("sections") or []
     if not sections:
-        print("SKIP: plan.yml без разделов — этап 3 не начат, проверять нечего")
+        print("SKIP: plan.yml без разделов — этап 4 не начат, проверять нечего")
         return 0
 
     plan_hours = plan.get("hours") or {}
@@ -529,7 +529,7 @@ def status(as_json: bool = False) -> int:
     plan = load("plan.yml")
     sections = plan.get("sections") or []
     if not sections:
-        print("STATUS: plan.yml пуст — этап 3 не начат")
+        print("STATUS: plan.yml пуст — этап 4 не начат")
         return 0
 
     rows = collect_status_rows(plan)
@@ -1788,8 +1788,8 @@ def execute_gates(
         started = time.monotonic()
         try:
             result = subprocess.run(
-                gate,
-                shell=True,
+                shlex.split(gate),
+                shell=False,
                 cwd=ROOT,
                 text=True,
                 capture_output=True,

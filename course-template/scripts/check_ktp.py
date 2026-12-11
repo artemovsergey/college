@@ -214,10 +214,10 @@ def main() -> int:
     rp = load("syllabus/rp.yml")
     ktp = load("syllabus/ktp.yml")
     if not rp.get("sections"):
-        print("SKIP: РП не собрана — этап 1 не начат")
+        print("SKIP: РП не собрана — этап 2 не начат")
         return 0
     if not ktp.get("sections"):
-        print("SKIP: КТП не собран — этап 2 не начат")
+        print("SKIP: КТП не собран — этап 3 не начат")
         return 0
 
     code = course_mdk()
