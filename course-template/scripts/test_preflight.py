@@ -101,6 +101,24 @@ class PreflightTest(unittest.TestCase):
         self.assertIn("К РП можно приступать", report)
         self.assertNotIn("Этап 1 можно начинать", report)
 
+    def test_poop_is_found_by_kind_and_reported(self) -> None:
+        docs = [
+            self.add_doc("fgos", "ФГОС 09.02.07", "syllabus/normative/fgos.txt"),
+            self.add_doc("uchebny-plan", "Учебный план", "syllabus/normative/uchebny-plan.docx"),
+            self.add_doc(
+                "poop",
+                "Примерная образовательная программа",
+                "syllabus/normative/poop.txt",
+                kind="poop",
+            ),
+        ]
+        self.write_normative(docs)
+        result = self.run_gate("--write")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        report = (self.root / "docs" / "preflight.md").read_text(encoding="utf-8")
+        self.assertIn("Примерная образовательная программа (ПООП)", report)
+        self.assertIn("syllabus/normative/poop.txt", report)
+
     def test_missing_listed_file_blocks(self) -> None:
         docs = [
             self.add_doc("fgos", "ФГОС", "syllabus/normative/fgos.txt"),

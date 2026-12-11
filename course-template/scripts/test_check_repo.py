@@ -161,6 +161,24 @@ documents:
         result = self.run_gate()
         self.assertEqual(result.returncode, 1, result.stdout)
 
+    def test_empty_stack_defaults_to_poop_without_warning(self) -> None:
+        self.write_course(stack_source="poop", stack=[])
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("пустой stack", result.stdout)
+
+    def test_custom_stack_without_values_fails(self) -> None:
+        self.write_course(stack_source="custom", stack=[])
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("stack_source=custom", result.stdout)
+
+    def test_unknown_stack_source_fails(self) -> None:
+        self.write_course(stack_source="что-то", stack=[])
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("stack_source", result.stdout)
+
     def test_missing_model_registry_fails(self) -> None:
         (self.root / ".opencode" / "agents" / "models.yml").unlink()
         result = self.run_gate()

@@ -53,6 +53,8 @@ MATERIALS_REPO = default_materials_repo(ROOT)
 # Что нужно к РП. id — смысл, а не имя файла: подойдёт любой документ с ним.
 NEEDED = [
     ("fgos", "ФГОС специальности", True, r"fgos|фгос"),
+    ("poop", "Примерная образовательная программа (ПООП)", False,
+     r"poop|пооп|примерн\w*\s+образовательн"),
     ("uchebny-plan", "Учебный план группы", True, r"uchebny-plan|учебн\w*\s+план"),
     ("profstandard", "Профессиональный стандарт", False, r"profstandard|профстандарт"),
     ("ktp-method", "Методические рекомендации по КТП", False, r"metodrekomendacii-ktp|ктп"),

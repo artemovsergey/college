@@ -161,8 +161,14 @@ def check_metadata() -> dict:
     slug = str(course.get("repo_slug", ""))
     if slug and not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", slug):
         error(f"course.yaml: repo_slug «{slug}» — только латиница, цифры, точка и дефис")
-    if not course.get("stack"):
-        warn("course.yaml: пустой stack — примеры кода будет не на что опереть")
+    stack = course.get("stack") or []
+    stack_source = str(course.get("stack_source", "") or "").strip().lower()
+    if not stack_source:
+        stack_source = "custom" if stack else "poop"
+    if stack_source not in {"poop", "custom"}:
+        error("course.yaml: stack_source должен быть poop или custom")
+    elif stack_source == "custom" and not stack:
+        error("course.yaml: stack_source=custom, но stack пуст — задайте стек или верните ПООП")
 
     total = as_int(hours.get("total"), "total")
     parts = sum(as_int(hours.get(key), key) for key in HOUR_KEYS)

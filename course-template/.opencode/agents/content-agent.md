@@ -76,7 +76,7 @@ Excalidraw. Тип материала задан в `plan.yml` (`kind`), пут�
 
 1. `AGENTS.md` в корне курса.
 2. `docs/writing-style.md`, `docs/visual-style.md`.
-3. `course.yaml` — предмет, группа, стек, версии.
+3. `course.yaml` — предмет, группа, стек, версии, `stack_source`.
 4. `plan.yml` — занятие по `id`, которое дал пайплайн.
 5. `syllabus/outcomes.yml`, `syllabus/sources.yml`.
 6. Существующий файл занятия или заготовка.
@@ -84,6 +84,9 @@ Excalidraw. Тип материала задан в `plan.yml` (`kind`), пут�
 
 Если занятия нет в `plan.yml` или не найден пререквизит — остановись и скажи,
 чего не хватает. Не подставляй правдоподобные данные.
+
+Если `stack_source: poop` и `stack` пуст — стек и версии бери из ПООП
+(`syllabus/normative.yml`, `kind: poop`), а не из общих представлений.
 
 ## Выбор скилла
 

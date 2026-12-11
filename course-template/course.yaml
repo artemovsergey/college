@@ -1,6 +1,7 @@
 # Этап 1: обязательны code, title, specialty, module, repo_slug.
-# qualification, stack, group, year, study_year, semester, teacher можно
+# qualification, group, year, study_year, semester, teacher можно
 # оставить пустыми — check_repo.py предупредит, а не остановит.
+# stack_source: poop — стек из ПООП (по умолчанию), custom — свой стек.
 # hours.total > 0; если задана разбивка, сумма должна сходиться.
 course:
   code: "МДК 00.00"
@@ -17,6 +18,9 @@ course:
   # Абсолютная база опубликованного сайта. Пусто — ссылки в README будут
   # относительными, пока GitHub Pages не включён.
   pages_base: ""
+  # Источник стека: poop — как в примерной образовательной программе
+  # (по умолчанию), custom — стек задан преподавателем.
+  stack_source: "poop"
   stack: []
 
 # Часы: total = theory + practice + selfstudy + course_design + consultation + exam.
