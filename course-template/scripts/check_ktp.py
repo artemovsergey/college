@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -60,35 +61,78 @@ def rp_section_for(rp: dict, code: str) -> dict | None:
     return None
 
 
+def as_int(value: object) -> int | None:
+    try:
+        return int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
+def check_scope(rp_section: dict, ktp: dict) -> tuple[int | None, int | None]:
+    """Проверяет, какой объём закрывает КТП: весь МДК или один семестр.
+
+    РП описывает весь МДК, КТП — один семестр. Без явной границы нельзя
+    отличить «план меньше РП» от ошибки в часах, поэтому scope обязателен.
+    """
+    scope = ktp.get("scope") or {}
+    rp_hours = rp_section.get("hours") or {}
+    for key in ("mdk", "semester", "mdk_total", "semester_total"):
+        if scope.get(key) in (None, ""):
+            error(f"КТП: в scope нет {key} — неясно, какой объём закрывает план")
+
+    mdk_total = as_int(scope.get("mdk_total"))
+    semester_total = as_int(scope.get("semester_total"))
+    rp_total = as_int(rp_hours.get("total"))
+    if mdk_total is not None and rp_total is not None and mdk_total != rp_total:
+        error(f"КТП: scope.mdk_total={mdk_total}, а в РП total={rp_total}")
+    if (mdk_total is not None and semester_total is not None
+            and semester_total > mdk_total):
+        error(
+            f"КТП: scope.semester_total={semester_total} больше "
+            f"scope.mdk_total={mdk_total}"
+        )
+    declared = as_int((ktp.get("hours") or {}).get("total"))
+    if semester_total is not None and declared is not None and declared != semester_total:
+        error(f"КТП: hours.total={declared}, а scope.semester_total={semester_total}")
+    return mdk_total, semester_total
+
+
 def check_hours(rp_section: dict, ktp: dict) -> None:
     ktp_hours = ktp.get("hours") or {}
     rp_hours = rp_section.get("hours") or {}
-    pairs = [
-        ("total", rp_hours.get("total"), ktp_hours.get("total")),
-        ("theory", rp_hours.get("theory"), ktp_hours.get("theory")),
-        ("practice", rp_hours.get("practice"), ktp_hours.get("practice")),
-        ("selfstudy", rp_hours.get("selfstudy"), ktp_hours.get("selfstudy")),
-    ]
-    for name, in_rp, in_ktp in pairs:
-        if in_rp is None or in_ktp is None:
-            continue
-        if int(in_rp) != int(in_ktp):
-            error(f"часы {name}: в РП {in_rp}, в КТП {in_ktp}")
+    mdk_total, semester_total = check_scope(rp_section, ktp)
 
     lessons = [lesson for section in ktp.get("sections") or []
                for lesson in section.get("lessons") or []]
     total = sum(int(lesson.get("hours", 0)) for lesson in lessons)
-    declared = int(ktp_hours.get("total", 0))
-    if declared and total != declared:
-        error(f"КТП: сумма часов занятий {total} != hours.total {declared}")
+    target = semester_total if semester_total is not None else as_int(
+        ktp_hours.get("total"))
+    if target and total != target:
+        error(f"КТП: сумма часов занятий {total} != scope.semester_total {target}")
+
     theory = sum(int(lesson.get("hours", 0)) for lesson in lessons
                  if lesson.get("kind") == "lecture")
     practice = sum(int(lesson.get("hours", 0)) for lesson in lessons
                    if lesson.get("kind") == "practice")
-    if int(ktp_hours.get("theory", theory)) != theory:
-        error(f"КТП: лекций на {theory} ч, а в hours.theory {ktp_hours.get('theory')}")
-    if int(ktp_hours.get("practice", practice)) != practice:
-        error(f"КТП: практик на {practice} ч, а в hours.practice {ktp_hours.get('practice')}")
+    declared_theory = as_int(ktp_hours.get("theory"))
+    declared_practice = as_int(ktp_hours.get("practice"))
+    if declared_theory is not None and declared_theory != theory:
+        error(f"КТП: лекций на {theory} ч, а в hours.theory {declared_theory}")
+    if declared_practice is not None and declared_practice != practice:
+        error(f"КТП: практик на {practice} ч, а в hours.practice {declared_practice}")
+
+    # Если КТП закрывает весь МДК, разбивка по видам тоже должна совпасть с РП.
+    # Для части семестра сравнивать её с РП нельзя: суммы относятся к разным объёмам.
+    if mdk_total is not None and semester_total == mdk_total:
+        for name, actual in (("theory", theory), ("practice", practice)):
+            in_rp = as_int(rp_hours.get(name))
+            if in_rp is not None and in_rp != actual:
+                error(f"часы {name}: в РП {in_rp}, в КТП {actual}")
+        rp_selfstudy = as_int(rp_hours.get("selfstudy"))
+        ktp_selfstudy = as_int(ktp_hours.get("selfstudy"))
+        if (rp_selfstudy is not None and ktp_selfstudy is not None
+                and rp_selfstudy != ktp_selfstudy):
+            error(f"часы selfstudy: в РП {rp_selfstudy}, в КТП {ktp_selfstudy}")
 
 
 def check_ids(ktp: dict) -> list[dict]:
@@ -110,7 +154,7 @@ def check_ids(ktp: dict) -> list[dict]:
         seen_numbers.add(key)
         if number <= 0:
             error(f"КТП: у занятия {lid} нет номера")
-        if not lesson.get("title"):
+        if not (lesson.get("title") or lesson.get("topic")):
             error(f"КТП: у занятия {lid} нет темы")
         if int(lesson.get("hours", 0)) <= 0:
             error(f"КТП: у занятия {lid} нет часов")
@@ -160,6 +204,13 @@ def check_files(lessons: list[dict]) -> None:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", default="", help="корень курса (по умолчанию — репозиторий скрипта)")
+    args = parser.parse_args()
+    if args.root:
+        global ROOT
+        ROOT = Path(args.root).resolve()
+
     rp = load("syllabus/rp.yml")
     ktp = load("syllabus/ktp.yml")
     if not rp.get("sections"):

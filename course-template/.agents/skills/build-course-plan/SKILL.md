@@ -31,11 +31,12 @@ description: Собирает plan.yml из утверждённого КТП и
 2. Запусти из корня репозитория:
 
    ```bash
-   python3 .agents/skills/build-course-plan/scripts/build_plan.py --check
    python3 .agents/skills/build-course-plan/scripts/build_plan.py
+   python3 .agents/skills/build-course-plan/scripts/build_plan.py --check
    ```
 
-   Первый запуск только проверяет, второй пишет `plan.yml`.
+   Первый запуск пишет `plan.yml`, второй сверяет его с текущими источниками
+   и не переписывает файл.
 3. Проверь итог: число разделов и занятий, сумма часов, уникальность ID,
    пререквизиты идут раньше, все `file` существуют, коды результатов известны.
 4. Собери входную точку для студента — README с оглавлением и ссылками:
@@ -54,7 +55,9 @@ description: Собирает plan.yml из утверждённого КТП и
 ## Проверки
 
 - Сумма часов занятий в разделе равна часам раздела в КТП.
-- Сумма разделов равна `hours.total` из `course.yaml`.
+- Сумма разделов равна `scope.semester_total` из `ktp.yml`.
+- `hours.total` в `plan.yml` — семестр, `hours.mdk_total` — весь МДК из
+  `course.yaml`; эти величины не смешиваются.
 - ID занятий уникальны; пререквизит не идёт позже занятия.
 - У каждого занятия есть существующий `file`.
 - Все коды `outcomes` есть в `outcomes.yml`.

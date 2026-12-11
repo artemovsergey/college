@@ -41,6 +41,7 @@ REQUIRED_FILES = [
     "docs/pipeline.md",
     "templates/titlepage.md",
     "syllabus/normative.yml",
+    ".opencode/agents/models.yml",
 ]
 # Что нужно к этапу 1: специальность, модуль, МДК/УД и часы.
 # Квалификация, группа, курс, семестр, год и преподаватель появляются позже —

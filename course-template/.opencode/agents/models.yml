@@ -1,0 +1,19 @@
+# Реестр моделей агентов — источник правды.
+#
+# У каждой роли есть основная и запасная модель. `model` в карточке агента
+# должен входить в этот список; одна общая модель для всех ролей не требуется.
+# Проверка: python3 scripts/check_agents.py
+schema: 1
+agents:
+  course-architect-agent:
+    role: "архитектор начального контура"
+    primary: opencode-go/deepseek-v4-pro
+    fallback: opencode-go/kimi-k3.1-pro
+  content-agent:
+    role: "контент"
+    primary: opencode-go/deepseek-v4.1-flash
+    fallback: opencode-go/glm-5.3-flash
+  methodist-agent:
+    role: "методист и слепой студент"
+    primary: opencode-go/kimi-k3.1-pro
+    fallback: opencode-go/deepseek-v4-pro

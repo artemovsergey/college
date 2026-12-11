@@ -32,12 +32,20 @@ def read_stub(path: Path) -> tuple[dict, str]:
     return front, parts[2]
 
 
+def as_int(value: object) -> int | None:
+    try:
+        return int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="только проверить, не писать plan.yml")
+    parser.add_argument("--root", default="", help="корень курса (по умолчанию — текущий каталог)")
     args = parser.parse_args()
 
-    root = Path.cwd()
+    root = Path(args.root).resolve() if args.root else Path.cwd()
     cfg_path = root / "course.yaml"
     ktp_path = root / "syllabus" / "ktp.yml"
     outcomes_path = root / "syllabus" / "outcomes.yml"
@@ -52,26 +60,49 @@ def main() -> int:
     outcomes = load_yaml(outcomes_path)
 
     course = cfg.get("course", {})
-    hours = cfg.get("hours", {})
+    course_hours = cfg.get("hours", {})
+    ktp_hours = ktp.get("hours", {})
+    scope = ktp.get("scope") or {}
 
     plan_course = {key: course.get(key) for key in
                    ("code", "title", "specialty", "group", "year", "teacher")}
+
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    for key in ("mdk", "semester", "mdk_total", "semester_total"):
+        if scope.get(key) in (None, ""):
+            errors.append(f"scope: не задано {key} — плану неясен объём семестра")
+    mdk_total = as_int(scope.get("mdk_total"))
+    semester_total = as_int(scope.get("semester_total"))
+    course_total = as_int(course_hours.get("total"))
+    ktp_total = as_int(ktp_hours.get("total"))
+    if (mdk_total is not None and course_total is not None
+            and mdk_total != course_total):
+        errors.append(
+            f"scope.mdk_total={mdk_total}, а в course.yaml hours.total={course_total}"
+        )
+    if (semester_total is not None and ktp_total is not None
+            and ktp_total != semester_total):
+        errors.append(
+            f"scope.semester_total={semester_total}, а в КТП hours.total={ktp_total}"
+        )
+
     plan_hours = {
-        "total": hours.get("total", 0),
-        "theory": hours.get("theory", 0),
-        "practice": hours.get("practice", 0),
-        "course_design": hours.get("course_design", 0),
-        "selfstudy": hours.get("selfstudy", 0),
-        "consultation": hours.get("consultation", 0),
-        "exam": hours.get("exam", 0),
+        "total": semester_total if semester_total is not None else ktp_hours.get("total", 0),
+        "mdk_total": mdk_total if mdk_total is not None else course_hours.get("total", 0),
+        "theory": ktp_hours.get("theory", 0),
+        "practice": ktp_hours.get("practice", 0),
+        "course_design": ktp_hours.get("course_design", 0),
+        "selfstudy": ktp_hours.get("selfstudy", 0),
+        "consultation": ktp_hours.get("consultation", 0),
+        "exam": ktp_hours.get("exam", 0),
     }
     plan_outcomes = [
         {"code": item.get("code"), "text": item.get("text")}
         for item in outcomes.get("outcomes", [])
     ]
 
-    errors: list[str] = []
-    warnings: list[str] = []
     sections: list[dict] = []
     ktp_sections = ktp.get("sections", [])
 
@@ -110,8 +141,11 @@ def main() -> int:
             )
 
     total_hours = sum(section["hours"] for section in ktp_sections)
-    if total_hours != plan_hours["total"]:
-        errors.append(f"Всего {total_hours} ч, в course.yaml {plan_hours['total']} ч")
+    if semester_total is not None and total_hours != semester_total:
+        errors.append(
+            f"Сумма занятий {total_hours} ч не совпадает с семестром: "
+            f"scope.semester_total={semester_total}"
+        )
 
     lesson_ids = [lesson["id"] for section in sections for lesson in section["lessons"]]
     duplicates = sorted({item for item in lesson_ids if lesson_ids.count(item) > 1})
@@ -159,9 +193,6 @@ def main() -> int:
         + yaml.safe_dump(plan, allow_unicode=True, sort_keys=False)
     )
 
-    if not args.check:
-        (root / "plan.yml").write_text(text, encoding="utf-8")
-
     lessons_total = sum(len(section["lessons"]) for section in sections)
     planned = sum(
         1 for section in sections for lesson in section["lessons"] if lesson["planned"]
@@ -170,8 +201,19 @@ def main() -> int:
         f"OK: {len(sections)} разделов, {lessons_total} занятий, "
         f"{plan_hours['total']} ч, заготовок {planned}"
     )
+
+    plan_path = root / "plan.yml"
     if args.check:
-        print("CHECK: plan.yml не записан")
+        if not plan_path.exists():
+            print("ERROR: plan.yml отсутствует — запустите без --check", file=sys.stderr)
+            return 1
+        if plan_path.read_text(encoding="utf-8") != text:
+            print("ERROR: plan.yml устарел — запустите без --check", file=sys.stderr)
+            return 1
+        print("CHECK: plan.yml совпадает")
+        return 0
+
+    plan_path.write_text(text, encoding="utf-8")
     return 0
 
 

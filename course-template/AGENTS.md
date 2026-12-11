@@ -11,6 +11,7 @@
 - `syllabus/rp.yml` — рабочая программа в структурированном виде.
 - `syllabus/ktp.yml` — календарно-тематический план.
 - `course/**/*.md` — содержание занятий; у каждого файла есть frontmatter.
+- `.opencode/agents/models.yml` — реестр моделей агентов по ролям.
 - `syllabus/normative.yml` — реестр нормативных документов.
 - `syllabus/sources.yml` — учебные источники для занятий.
 - `plan.yml` — производный манифест для сборки; руками не правится.
@@ -51,7 +52,7 @@ course-<slug>/
 ├─ templates/               # Word-шаблоны РП, КТП, титула, тема презентации
 ├─ dist/                    # собранные УМК, сайт, PDF, PPTX (коммитятся)
 ├─ .agents/skills/          # скиллы, переносимые между оболочками
-├─ .opencode/agents/        # агенты OpenCode
+├─ .opencode/agents/        # агенты OpenCode и реестр моделей
 └─ .github/workflows/       # CI
 ```
 
@@ -75,9 +76,10 @@ course-<slug>/
 | Методист | `methodist-agent` | — | отчёт по рубрике, без правки материалов |
 | Слепой студент | `methodist-agent` (режим студента) | — | `docs/student-run-<id>.md` |
 
-Модель явно записана в каждом `.opencode/agents/*.md`; сейчас все три агента
-работают на `opencode-go/deepseek-v4.1-flash`. Проверка —
-`python3 scripts/check_agents.py --expect opencode-go/deepseek-v4.1-flash`.
+Модели заданы в `.opencode/agents/models.yml`: у каждой роли есть основная и
+запасная модель. Модель явно записана в карточке агента и должна входить в
+список своей роли; одна общая модель для всех не требуется. Проверка —
+`python3 scripts/check_agents.py`.
 
 На этапе 1 все вопросы задаются одной формой `question`; файлы создаются
 только после подтверждения сводки.
@@ -94,7 +96,7 @@ course-<slug>/
 | РП | `methodist-agent`, рубрика `_shared/rubrics/rp-ktp.md` | часы сходятся, компетенции покрыты, разделы шаблона на месте, нет `{{ }}` и `TODO` |
 | КТП | `methodist-agent`, рубрика `_shared/rubrics/rp-ktp.md` | часы семестра сходятся, практика идёт после лекции-опоры, нет раздела без практики |
 | Входной контроль перед РП | `course-architect-agent` + `scripts/preflight.py` | ФГОС, учебный план и шаблон РП на месте и читаются; у каждого документа помечен источник (`repo`/`user`/`internet`) и дата сверки |
-| КТП ↔ РП | `scripts/check_ktp.py` | часы по видам сходятся, компетенции МДК покрыты, практика не раньше лекции-опоры |
+| КТП ↔ РП | `scripts/check_ktp.py` | объём МДК (`scope.mdk_total`) и семестра (`scope.semester_total`) сходится, компетенции МДК покрыты, практика не раньше лекции-опоры |
 | Материал | `methodist-agent`, рубрика `material-lecture` / `material-practice` / `material-presentation` + `scripts/check_materials.py` + `scripts/exec_examples.py` + прогон в режиме студента | оценки по шкале 1–5 не ниже порогов; стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
 | УМК | `methodist-agent`, рубрика «оформление» + `scripts/build_umk.py` | титул заполнен, состав выпуска перечислен, приложения и источники на месте; сборка без ошибок |
 | Публикация | CI + `scripts/check_links.py` | сайт собран из тех же Markdown, PDF напечатан из сайта, битых локальных ссылок нет |

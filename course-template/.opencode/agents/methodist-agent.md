@@ -1,7 +1,7 @@
 ---
 description: Независимый методист и слепой студент — проверяет материалы по рубрикам и проходит практику по тексту. Материалы не правит, пишет только отчёт проверки или прогона.
 mode: subagent
-model: opencode-go/deepseek-v4.1-flash
+model: opencode-go/kimi-k3.1-pro
 permissions:
   - action: edit
     resource: "*"

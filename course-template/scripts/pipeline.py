@@ -22,7 +22,7 @@
     object_sha: sha256:...
     reviewed_at: 2026-12-01
     reviewer: methodist-agent
-    model: opencode-go/kimi-k3.1-pro
+    model: <модель из models.yml>
     rework: 0
     ---
 
@@ -353,8 +353,17 @@ def check() -> int:
         error(f"plan.yml: hours.total={plan_hours.get('total')} != сумма разделов {total}")
 
     course_hours = (course.get("hours") or {}).get("total")
-    if course_hours is not None and int(course_hours) != total:
-        error(f"course.yaml: hours.total={course_hours} != plan {total}")
+    plan_mdk_total = plan_hours.get("mdk_total")
+    if plan_mdk_total is None:
+        warn("plan.yml: нет hours.mdk_total — пересоберите plan.yml; "
+             "сверяю МДК с hours.total")
+        plan_mdk_total = plan_hours.get("total")
+    if course_hours is not None and plan_mdk_total is not None:
+        if int(course_hours) != int(plan_mdk_total):
+            error(
+                f"course.yaml: hours.total={course_hours} != "
+                f"plan.mdk_total={plan_mdk_total}"
+            )
 
     known = collect_codes()
     ids: dict[str, int] = {}
@@ -396,6 +405,12 @@ def check() -> int:
 
     if ktp:
         ktp_sections = ktp.get("sections") or []
+        ktp_scope = ktp.get("scope") or {}
+        ktp_semester = ktp_scope.get("semester_total")
+        if ktp_semester is None:
+            error("ktp.yml: нет scope.semester_total — неясен объём семестра")
+        elif int(ktp_semester) != total:
+            error(f"ktp.yml: scope.semester_total={ktp_semester} != plan {total}")
         ktp_total = int((ktp.get("hours") or {}).get("total", -1))
         if ktp_total != total:
             error(f"ktp.yml: hours.total={ktp_total} != plan {total}")

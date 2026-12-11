@@ -71,6 +71,26 @@ def testing_block(meta: dict) -> str:
     )
 
 
+def models_line() -> str:
+    """Строка о моделях агентов из реестра, без хардкода в публичном README."""
+    path = ROOT / ".opencode" / "agents" / "models.yml"
+    if not path.exists():
+        return ("- Модели агентов: [`.opencode/agents/models.yml`]"
+                "(.opencode/agents/models.yml)")
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    agents = data.get("agents") or {}
+    parts = []
+    for name, entry in agents.items():
+        role = entry.get("role") or name
+        primary = entry.get("primary")
+        if primary:
+            parts.append(f"{role} — `{primary}`")
+    if not parts:
+        return ("- Модели агентов: [`.opencode/agents/models.yml`]"
+                "(.opencode/agents/models.yml)")
+    return "- Модели агентов: " + "; ".join(parts)
+
+
 def label_for(lesson: dict, counters: dict[str, int]) -> str:
     kind = str(lesson.get("kind") or "lecture")
     counters[kind] = counters.get(kind, 0) + 1
@@ -168,7 +188,7 @@ def readme_text(plan: dict, meta: dict) -> str:
         "- [Рабочая программа](syllabus/rp.md)",
         "- [Календарно-тематический план](syllabus/ktp.md)",
         "- [Как устроен курс и пайплайн](docs/pipeline.md)",
-        "- Все агенты пайплайна работают на `opencode-go/deepseek-v4.1-flash`",
+        models_line(),
         "",
     ])
     return "\n".join(lines)

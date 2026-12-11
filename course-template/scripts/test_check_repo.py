@@ -20,7 +20,7 @@ DIRS = [
 FILES = [
     "AGENTS.md", "README.md", "course.yaml", "plan.yml",
     "docs/architecture.md", "docs/pipeline.md", "templates/titlepage.md",
-    "syllabus/normative.yml",
+    "syllabus/normative.yml", ".opencode/agents/models.yml",
 ]
 
 
@@ -160,6 +160,12 @@ documents:
         self.write_course(repo_slug="МДК 01.03")
         result = self.run_gate()
         self.assertEqual(result.returncode, 1, result.stdout)
+
+    def test_missing_model_registry_fails(self) -> None:
+        (self.root / ".opencode" / "agents" / "models.yml").unlink()
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("models.yml", result.stdout)
 
     def test_missing_normative_yml_fails(self) -> None:
         (self.root / "syllabus" / "normative.yml").unlink()

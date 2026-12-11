@@ -99,8 +99,8 @@ CLI делает PNG/SVG/PDF/PPTX/MP4. Никаких «нарисованных
 | `content-agent` | лекции, практики, самостоятельные, презентации, доски | `write-deep-lecture`, `write-guided-practice`, `build-presentation`, `build-presentation-board` |
 | `methodist-agent` | проверка по рубрикам и слепой прогон практики | рубрики + режим студента |
 
-Модель явно записана в каждом `.opencode/agents/*.md`; проверка —
-`python3 scripts/check_agents.py --expect opencode-go/deepseek-v4.1-flash`.
+Модель явно записана в каждой карточке агента, а допустимые модели роли — в
+`.opencode/agents/models.yml`; проверка — `python3 scripts/check_agents.py`.
 Сильная модель не отменяет ворота: методист проверяет тот же материал, что
 написал контент-агент.
 
