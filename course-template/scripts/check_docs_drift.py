@@ -12,7 +12,8 @@
    это уже два стандарта, которые разойдутся.
 2. Текст рубрики не продублирован в агентах, скиллах и документах: рубрики
    живут в `_shared/rubrics/`, остальные ссылаются.
-3. Отчёты проверки ссылаются на существующую рубрику и на её актуальную версию.
+3. Отчёты проверки ссылаются на существующую рубрику и на её актуальную версию:
+   старый `docs/<stem>-review.md` и новый `docs/reviews/<id>/review.md`.
    Корень курса задаётся `--root PATH` (по умолчанию — репозиторий скрипта).
 4. `--global`: локальные копии скиллов и агентов совпадают с глобальными
    (`~/.config/opencode/`), иначе правка дойдёт только до одной машины.
@@ -150,9 +151,12 @@ def check_report_rubrics() -> None:
             continue
         versions[str(name)] = str(version)
 
-    for report in sorted((ROOT / "docs").glob("*-review*.md")) + sorted(
+    reports = sorted((ROOT / "docs").glob("*-review*.md")) + sorted(
         (ROOT / "docs").glob("*-recheck*.md")
-    ):
+    )
+    reports += sorted((ROOT / "docs" / "reviews").glob("*/review*.md"))
+    reports += sorted((ROOT / "docs" / "reviews").glob("*/recheck*.md"))
+    for report in reports:
         match = FRONTMATTER.match(read(report))
         if not match:
             warn(f"{report.name}: отчёт старого формата без frontmatter")

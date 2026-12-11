@@ -47,6 +47,24 @@ class DriftTest(unittest.TestCase):
         result = self.run_gate()
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_report_in_id_directory_checks_rubric_version(self) -> None:
+        rubric = self.root / ".agents" / "skills" / "_shared" / "rubrics" / "material-lecture.md"
+        rubric.parent.mkdir(parents=True)
+        rubric.write_text(
+            "---\nrubric: material-lecture\nversion: 1\n---\n\n# Рубрика\n",
+            encoding="utf-8",
+        )
+        report = self.root / "docs" / "reviews" / "1-l1" / "review.md"
+        report.parent.mkdir(parents=True)
+        report.write_text(
+            "---\nobject: course/chapter-01/lecture-01.md\n"
+            "rubric: material-lecture@0\n---\n\nРубрика: material-lecture@0\n",
+            encoding="utf-8",
+        )
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("устаревшему стандарту", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

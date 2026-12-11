@@ -34,6 +34,9 @@ permissions:
     resource: "docs/*-recheck*.md"
     effect: deny
   - action: edit
+    resource: "docs/reviews/**"
+    effect: deny
+  - action: edit
     resource: "docs/student-run*.md"
     effect: deny
   - action: edit

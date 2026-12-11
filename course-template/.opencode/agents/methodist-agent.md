@@ -13,6 +13,9 @@ permissions:
     resource: "docs/*-recheck*.md"
     effect: allow
   - action: edit
+    resource: "docs/reviews/**"
+    effect: allow
+  - action: edit
     resource: "docs/student-run-*.md"
     effect: allow
   - action: edit
@@ -92,7 +95,7 @@ permissions:
 в нужном:
 
 - **методист** — проверяешь материал по рубрике и пишешь
-  `docs/<stem>-review.md` или `-recheck-N.md`;
+  `docs/reviews/<object_id>/review.md` или `recheck-<N>.md`;
 - **слепой студент** — проходишь практику буквально по тексту, работаешь в
   `/tmp/opencode/`, не меняешь курс и пишешь `docs/student-run-<id>.md`.
 
@@ -140,13 +143,16 @@ permissions:
 
 ## Формат отчёта
 
-Файл `docs/<stem>-review.md` (перепроверка — `docs/<stem>-recheck-<N>.md`).
+Файл `docs/reviews/<object_id>/review.md` (перепроверка —
+`docs/reviews/<object_id>/recheck-<N>.md`). Старый формат
+`docs/<stem>-review.md` поддерживается только для существующих курсов.
 Отчёт без frontmatter не переводит материал в `reviewed` — статус остаётся
 `unverified`, и это правильно.
 
 ```markdown
 ---
 object: course/chapter-01/lecture-01.md
+object_id: 1-l1
 verdict: да | после исправлений | нет
 rubric: material-lecture@1
 object_sha: sha256:<отпечаток проверенной версии>

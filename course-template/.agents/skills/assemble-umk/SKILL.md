@@ -18,7 +18,7 @@ description: Собирает УМК по МДК/ПМ из готовых мат
 - `course/**/*.md` — лекции, практики, самостоятельные работы;
 - `presentations/**/*.md` — презентации;
 - `solutions/practice-NN/` — эталоны и тесты;
-- `docs/*-review.md` — отчёты проверок;
+- `docs/*-review.md`, `docs/reviews/**` — отчёты проверок;
 - `syllabus/normative.yml`, `sources.yml`, `outcomes.yml`;
 - `templates/titlepage.md`, `42. Положение об УМК...`.
 

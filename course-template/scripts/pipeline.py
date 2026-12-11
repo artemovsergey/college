@@ -17,6 +17,7 @@
 
     ---
     object: course/chapter-01/lecture-01.md
+    object_id: 1-l1
     verdict: да | после исправлений | нет
     rubric: material-lecture@1
     object_sha: sha256:...
@@ -129,6 +130,7 @@ class Target:
     skill: str = ""
     object: str = ""
     report_stem: str = ""
+    report_key: str = ""
     rubric: str = ""
     kind: str = ""
     gates: list[str] = field(default_factory=list)
@@ -211,21 +213,50 @@ def iter_lessons(plan: dict[str, Any]):
 # --------------------------------------------------------------------------
 
 
-def find_reports(stem: str) -> list[Path]:
-    """Отчёты по материалу: первичный, перепроверки и старые общие отчёты."""
+def report_dir(key: str) -> Path:
+    """Каталог отчётов по id объекта: docs/reviews/<id>."""
+    safe = re.sub(r"[^A-Za-z0-9_.-]+", "-", key).strip("-")
+    return ROOT / "docs" / "reviews" / safe
+
+
+def report_sequence(path: Path) -> int:
+    """Порядок отчёта: первичный review, затем recheck-N по номеру."""
+    match = re.search(r"recheck-(\d+)", path.stem)
+    return int(match.group(1)) if match else 0
+
+
+def report_order(path: Path) -> tuple[int, str, str]:
+    """Сортировка без mtime: номер перепроверки, дата проверки, имя."""
+    head = read_frontmatter(path)
+    reviewed_at = str(head.get("reviewed_at", "")) if head else ""
+    return report_sequence(path), reviewed_at, path.name
+
+
+def find_reports(stem: str, key: str = "") -> list[Path]:
+    """Отчёты по материалу: сначала каталог по id, затем старый общий формат."""
     docs = ROOT / "docs"
     if not docs.is_dir():
         return []
+    if key:
+        folder = report_dir(key)
+        if folder.is_dir():
+            found = list(folder.glob("review*.md")) + list(folder.glob("recheck*.md"))
+            if found:
+                return sorted(set(found), key=report_order)
     found = [p for p in docs.glob(f"{stem}-review*.md")]
     found += [p for p in docs.glob(f"{stem}-recheck*.md")]
-    return sorted(set(found), key=lambda p: (p.stat().st_mtime, p.name))
+    return sorted(set(found), key=report_order)
 
 
 def student_reports(lesson_id: str) -> list[Path]:
+    """Прогоны студента строго по id: 1-p1 не должен цеплять 11-p1 или 1-p10."""
     docs = ROOT / "docs"
     if not docs.is_dir():
         return []
-    return sorted(docs.glob(f"student-run-*{lesson_id}*.md"))
+    pattern = re.compile(
+        rf"^student-run-{re.escape(lesson_id)}(?:-[A-Za-z0-9_.-]+)?\.md$"
+    )
+    return sorted(p for p in docs.glob("student-run-*.md") if pattern.match(p.name))
 
 
 def report_state(report: Path, material: Path) -> tuple[str, str]:
@@ -272,9 +303,18 @@ def report_state(report: Path, material: Path) -> tuple[str, str]:
     return "reviewed", f"{report.name}: {head.get('verdict')}{tail}"
 
 
-def recheck_count(stem: str) -> int:
+def recheck_count(stem: str, key: str = "") -> int:
     """Сколько раз материал возвращался на доработку: число отчётов минус один."""
-    return max(0, len(find_reports(stem)) - 1)
+    return max(0, len(find_reports(stem, key)) - 1)
+
+
+def id_in_text(object_id: str, text: str) -> bool:
+    """Точное вхождение id: 1-p1 не находится внутри 11-p1 или 1-p10."""
+    if not object_id:
+        return False
+    return re.search(
+        rf"(?<![\w-]){re.escape(object_id)}(?![\w-])", text
+    ) is not None
 
 
 def lesson_state(
@@ -284,13 +324,14 @@ def lesson_state(
     planned: bool,
     exists: bool,
     umk_text: str,
+    report_key: str = "",
 ) -> tuple[str, str]:
     """Статус занятия: planned → draft → reviewed → ready (см. docs/pipeline.md)."""
     if planned or not exists or not file:
         return "planned", "материала нет"
     material = ROOT / file
     stem = Path(file).stem
-    reports = find_reports(stem)
+    reports = find_reports(stem, report_key or lid)
     if not reports:
         return "draft", "нет отчёта проверки"
 
@@ -323,7 +364,7 @@ def lesson_state(
                 f"{runs[-1].name}: практика изменилась после прогона студента"
             )
 
-    if umk_text and lid in umk_text:
+    if umk_text and id_in_text(lid, umk_text):
         return "ready", reason
     return "reviewed", reason
 
@@ -460,7 +501,7 @@ def collect_status_rows(plan: dict[str, Any], include_file: bool = False) -> lis
             "state": state,
             "kind": kind,
             "title": lesson.get("title", ""),
-            "rework": recheck_count(Path(file).stem) if exists else 0,
+            "rework": recheck_count(Path(file).stem, lid) if exists else 0,
             "reason": reason,
         }
         if include_file:
@@ -728,7 +769,8 @@ def presentation_state(lid: str, rel: str) -> tuple[str, str]:
     umk = ROOT / "dist" / "umk" / "umk.md"
     umk_text = umk.read_text(encoding="utf-8", errors="ignore") if umk.exists() else ""
     return lesson_state(
-        lid, rel, "presentation", not exists, exists, umk_text
+        lid, rel, "presentation", not exists, exists, umk_text,
+        report_key=f"{lid}-presentation",
     )
 
 
@@ -756,6 +798,7 @@ def presentation_target_for_lesson(lesson: dict[str, Any]) -> Target | None:
         skill=skill,
         object=rel,
         report_stem=Path(rel).stem,
+        report_key=f"{lid}-presentation",
         rubric=KIND_RUBRICS["presentation"],
         kind="presentation",
         gates=[
@@ -784,6 +827,7 @@ def target_for_lesson(lesson: dict[str, Any], state: str, reason: str) -> Target
         skill=skill,
         object=file,
         report_stem=Path(file).stem if file else "",
+        report_key=lid,
         rubric=rubric,
         kind=kind,
         gates=gates,
@@ -1006,11 +1050,12 @@ def latest_lesson_report() -> Path | None:
     reports: list[Path] = []
     for _section, lesson in iter_lessons(load("plan.yml")):
         file = str(lesson.get("file", "") or "")
+        lid = str(lesson.get("id", "") or "")
         if file:
-            reports.extend(find_reports(Path(file).stem))
+            reports.extend(find_reports(Path(file).stem, lid))
     if not reports:
         return None
-    return max(reports, key=lambda path: path.stat().st_mtime)
+    return max(reports, key=report_order)
 
 
 def stage_report_path(stage: int, target: Target | None) -> Path | None:
@@ -1035,7 +1080,7 @@ def target_payload(target: Target | None, attempts: int = 0) -> dict[str, Any] |
         return None
     rework = 0
     if target.stage == 4 and target.object:
-        rework = recheck_count(Path(target.object).stem)
+        rework = recheck_count(Path(target.object).stem, target.report_key)
     return {
         "stage": target.stage,
         "number": target.stage + 1,
@@ -1505,7 +1550,7 @@ def state_command(as_json: bool = False) -> int:
 def latest_report(target: Target) -> Path | None:
     if not target.report_stem:
         return None
-    reports = find_reports(target.report_stem)
+    reports = find_reports(target.report_stem, target.report_key)
     return reports[-1] if reports else None
 
 
@@ -1650,11 +1695,32 @@ def journal(record: dict[str, Any]) -> None:
         stream.write(json.dumps(line, ensure_ascii=False) + "\n")
 
 
-def next_report_path(stem: str) -> str:
+def next_report_path(stem: str, key: str = "") -> str:
+    """Следующий отчёт: review.md, затем recheck-N без перезаписи пропусков."""
+    if key:
+        folder = report_dir(key)
+        reports = (
+            list(folder.glob("review*.md")) + list(folder.glob("recheck*.md"))
+            if folder.is_dir() else []
+        )
+        if not reports:
+            return str((folder / "review.md").relative_to(ROOT))
+        number = max(report_sequence(path) for path in reports) + 1
+        candidate = folder / f"recheck-{number}.md"
+        while candidate.exists():
+            number += 1
+            candidate = folder / f"recheck-{number}.md"
+        return str(candidate.relative_to(ROOT))
+
     reports = find_reports(stem)
     if not reports:
         return f"docs/{stem}-review.md"
-    return f"docs/{stem}-recheck-{len(reports)}.md"
+    number = max(report_sequence(path) for path in reports) + 1
+    candidate = ROOT / "docs" / f"{stem}-recheck-{number}.md"
+    while candidate.exists():
+        number += 1
+        candidate = ROOT / "docs" / f"{stem}-recheck-{number}.md"
+    return str(candidate.relative_to(ROOT))
 
 
 def write_feedback(target: Target, attempt: int, reason: str, evidence: str) -> Path:
@@ -1799,13 +1865,14 @@ def methodist_prompt(target: Target, report_path: str) -> str:
             "Отчёт начинается с frontmatter:",
             "---",
             f"object: {target.object}",
+            f"object_id: {target.key}",
             "verdict: да | после исправлений | нет",
             f"rubric: {target.rubric}",
             f"object_sha: <вывод python3 scripts/pipeline.py sha {target.object}>",
             "reviewed_at: <дата>",
             "reviewer: methodist-agent",
             "model: <модель>",
-            f"rework: {max(0, len(find_reports(target.report_stem)) - 1)}",
+            f"rework: {max(0, len(find_reports(target.report_stem, target.report_key)) - 1)}",
             "return_to: <адрес возврата или none>",
             "---",
             "return_to выбирай по причине:",
@@ -2081,7 +2148,8 @@ def _run_loop(
                     continue
 
         if target.review:
-            report_path = next_report_path(target.report_stem)
+            report_path = next_report_path(target.report_stem, target.report_key)
+            (ROOT / report_path).parent.mkdir(parents=True, exist_ok=True)
             material = ROOT / target.object if target.object else None
             before_sha = file_sha(material) if material and material.is_file() else ""
             write_run_state(

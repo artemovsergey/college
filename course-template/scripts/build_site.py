@@ -21,7 +21,13 @@ from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+import pipeline as pipeline_state  # noqa: E402
+
+ROOT = SCRIPTS.parent
 SITE = ROOT / "dist" / "site"
 CSS = """\
 :root {
@@ -65,6 +71,10 @@ figcaption, em.caption { color: var(--muted); font-size: .88rem; }
 .status.reviewed { background: #e8f7f4; color: #0f766e; }
 .status.ready { background: #e6f4ea; color: #1b6b34; }
 .status.draft { background: #fdf2e3; color: #8a5a12; }
+.status.unverified { background: #fff7e6; color: #92400e; }
+.status.rejected { background: #fde8e8; color: #991b1b; }
+.status.stale { background: #fef3c7; color: #92400e; }
+.status.awaiting-student { background: #e0e7ff; color: #3730a3; }
 footer.site { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
   color: var(--muted); font-size: .85rem; }
 """
@@ -196,16 +206,16 @@ def write_page(rel: str, title: str, body: str, meta: dict, root: str) -> None:
     path.write_text(page, encoding="utf-8")
 
 
-def lesson_state(lid: str, file: str, planned: bool) -> str:
-    if planned or not file or not (ROOT / file).exists():
-        return "planned"
-    stem = Path(file).stem
-    if not (ROOT / "docs" / f"{stem}-review.md").exists():
-        return "draft"
+def lesson_state(lid: str, file: str, kind: str = "", planned: bool = False) -> str:
+    """Статус из pipeline.py, чтобы сайт не расходился с оркестратором."""
+    pipeline_state.ROOT = ROOT
     umk = ROOT / "dist" / "umk" / "umk.md"
-    if umk.exists() and lid in umk.read_text(encoding="utf-8", errors="ignore"):
-        return "ready"
-    return "reviewed"
+    umk_text = umk.read_text(encoding="utf-8", errors="ignore") if umk.exists() else ""
+    exists = bool(file) and (ROOT / file).exists()
+    state, _ = pipeline_state.lesson_state(
+        lid, file, kind, planned, exists, umk_text
+    )
+    return state
 
 
 def index_page(plan: dict, meta: dict) -> str:
@@ -215,7 +225,9 @@ def index_page(plan: dict, meta: dict) -> str:
         for lesson in section.get("lessons") or []:
             lid = str(lesson.get("id", ""))
             file = str(lesson.get("file") or "")
-            state = lesson_state(lid, file, bool(lesson.get("planned", True)))
+            state = lesson_state(
+                lid, file, str(lesson.get("kind", "")), bool(lesson.get("planned", True))
+            )
             label = {"lecture": "Лекция", "practice": "Практика", "selfstudy": "СР"}.get(
                 str(lesson.get("kind")), "Занятие")
             if state == "planned":
@@ -269,6 +281,10 @@ def index_page(plan: dict, meta: dict) -> str:
 </table>
 <p>Статусы: <span class="status planned">planned</span> — материала нет,
 <span class="status draft">draft</span> — написан, не проверен,
+<span class="status unverified">unverified</span> — отчёт не привязан к версии,
+<span class="status rejected">rejected</span> — вердикт «нет»,
+<span class="status stale">stale</span> — материал изменился после проверки,
+<span class="status awaiting-student">awaiting-student</span> — практика ждёт прогона,
 <span class="status reviewed">reviewed</span> — проверен методистом,
 <span class="status ready">ready</span> — вошёл в собранный УМК.</p>
 """
@@ -358,7 +374,9 @@ def main() -> int:
         for lesson in section.get("lessons") or []:
             lid = str(lesson.get("id", ""))
             file = str(lesson.get("file") or "")
-            if lesson_state(lid, file, bool(lesson.get("planned", True))) == "planned":
+            if lesson_state(
+                lid, file, str(lesson.get("kind", "")), bool(lesson.get("planned", True))
+            ) == "planned":
                 continue
             stem = Path(file).stem
             body = material_page(file, lessons_title(lesson), meta, "../")
@@ -394,7 +412,9 @@ def main() -> int:
         for lesson in section.get("lessons") or []:
             file = str(lesson.get("file") or "")
             lid = str(lesson.get("id", ""))
-            if lesson_state(lid, file, bool(lesson.get("planned", True))) == "planned":
+            if lesson_state(
+                lid, file, str(lesson.get("kind", "")), bool(lesson.get("planned", True))
+            ) == "planned":
                 continue
             stem = Path(file).stem
             pdf = print_pdf(f"chapter-01/{stem}.html", f"dist/pdf/{stem}.pdf")

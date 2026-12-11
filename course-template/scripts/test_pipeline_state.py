@@ -618,5 +618,147 @@ class PresentationBuiltTest(unittest.TestCase):
         self.assertFalse(self.pipeline.presentation_built_ok("1-l1"))
 
 
+class ReportIdentityTest(unittest.TestCase):
+    """Отчёт привязан к id занятия, а не к имени файла или времени копирования."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.pipeline = self.load_module(PIPELINE, "pipeline_identity")
+        self.pipeline.ROOT = self.root
+        self.write("course/chapter-01/lecture-01.md", LESSON)
+        self.write("course/chapter-01/practice-01.md", PRACTICE)
+
+    def load_module(self, path: Path, name: str):
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        return module
+
+    def write(self, rel: str, text: str) -> None:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def test_report_directory_is_scoped_by_lesson_id(self) -> None:
+        self.write(
+            "docs/reviews/1-l1/review.md",
+            report("да", "course/chapter-01/lecture-01.md", sha(LESSON)),
+        )
+        self.write(
+            "docs/reviews/2-l1/review.md",
+            report("да", "course/chapter-02/lecture-01.md", sha(LESSON)),
+        )
+        reports = self.pipeline.find_reports("lecture-01", "1-l1")
+        self.assertEqual(["review.md"], [p.name for p in reports])
+        state, _ = self.pipeline.lesson_state(
+            "1-l1", "course/chapter-01/lecture-01.md", "lecture", False, True, ""
+        )
+        self.assertEqual("reviewed", state)
+
+    def test_legacy_report_survives_when_new_directory_is_absent(self) -> None:
+        self.write(
+            "docs/lecture-01-review.md",
+            report("да", "course/chapter-01/lecture-01.md", sha(LESSON)),
+        )
+        reports = self.pipeline.find_reports("lecture-01", "1-l1")
+        self.assertEqual(["lecture-01-review.md"], [p.name for p in reports])
+
+    def test_latest_report_is_chosen_by_recheck_number_not_mtime(self) -> None:
+        self.write(
+            "docs/lecture-01-review.md",
+            report("да", "course/chapter-01/lecture-01.md", sha(LESSON)),
+        )
+        self.write(
+            "docs/lecture-01-recheck-1.md",
+            report("нет", "course/chapter-01/lecture-01.md", sha(LESSON)),
+        )
+        for rel in ("docs/lecture-01-review.md", "docs/lecture-01-recheck-1.md"):
+            os.utime(self.root / rel, (1_700_000_000, 1_700_000_000))
+        reports = self.pipeline.find_reports("lecture-01")
+        self.assertEqual("lecture-01-recheck-1.md", reports[-1].name)
+        state, _ = self.pipeline.lesson_state(
+            "1-l1", "course/chapter-01/lecture-01.md", "lecture", False, True, ""
+        )
+        self.assertEqual("rejected", state)
+
+    def test_student_run_id_is_exact(self) -> None:
+        self.write(
+            "docs/practice-01-review.md",
+            report("да", "course/chapter-01/practice-01.md", sha(PRACTICE)),
+        )
+        for name in ("student-run-11-p1.md", "student-run-1-p10.md"):
+            self.write(
+                f"docs/{name}",
+                "---\nobject: course/chapter-01/practice-01.md\nverdict: да\n"
+                f"object_sha: {sha(PRACTICE)}\nreviewer: methodist-agent\n---\n",
+            )
+        self.assertEqual([], self.pipeline.student_reports("1-p1"))
+        state, _ = self.pipeline.lesson_state(
+            "1-p1", "course/chapter-01/practice-01.md", "practice", False, True, ""
+        )
+        self.assertEqual("awaiting-student", state)
+
+    def test_umk_id_is_exact(self) -> None:
+        self.write(
+            "docs/lecture-01-review.md",
+            report("да", "course/chapter-01/lecture-01.md", sha(LESSON)),
+        )
+        state, _ = self.pipeline.lesson_state(
+            "1-l1", "course/chapter-01/lecture-01.md", "lecture", False, True, "11-l1"
+        )
+        self.assertEqual("reviewed", state)
+
+    def test_next_report_path_does_not_overwrite_gap(self) -> None:
+        self.write(
+            "docs/lecture-01-review.md",
+            report("да", "course/chapter-01/lecture-01.md", sha(LESSON)),
+        )
+        self.write(
+            "docs/lecture-01-recheck-2.md",
+            report("нет", "course/chapter-01/lecture-01.md", sha(LESSON)),
+        )
+        self.assertEqual(
+            "docs/lecture-01-recheck-3.md",
+            self.pipeline.next_report_path("lecture-01"),
+        )
+
+    def test_new_report_path_uses_id_directory(self) -> None:
+        self.write(
+            "docs/reviews/1-l1/recheck-1.md",
+            report("нет", "course/chapter-01/lecture-01.md", sha(LESSON)),
+        )
+        self.assertEqual(
+            "docs/reviews/1-l1/recheck-2.md",
+            self.pipeline.next_report_path("lecture-01", "1-l1"),
+        )
+
+    def test_site_uses_rejected_status(self) -> None:
+        self.write(
+            "docs/lecture-01-review.md",
+            report("нет", "course/chapter-01/lecture-01.md", sha(LESSON)),
+        )
+        site = self.load_module(Path(__file__).with_name("build_site.py"), "build_site_identity")
+        site.ROOT = self.root
+        self.assertEqual(
+            "rejected",
+            site.lesson_state("1-l1", "course/chapter-01/lecture-01.md", "lecture", False),
+        )
+
+    def test_site_uses_stale_status(self) -> None:
+        self.write(
+            "docs/lecture-01-review.md",
+            report("да", "course/chapter-01/lecture-01.md", sha(LESSON + "старое")),
+        )
+        site = self.load_module(Path(__file__).with_name("build_site.py"), "build_site_stale")
+        site.ROOT = self.root
+        self.assertEqual(
+            "stale",
+            site.lesson_state("1-l1", "course/chapter-01/lecture-01.md", "lecture", False),
+        )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
