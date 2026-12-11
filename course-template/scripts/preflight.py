@@ -167,6 +167,26 @@ def build() -> tuple[list[dict], list[str]]:
         rel = str(doc.get("file") or "")
         if kind == "rp-template":
             rel = str(doc.get("file"))
+        if not rel:
+            rows.append({
+                "kind": title,
+                "status": "error",
+                "where": "—",
+                "note": "у документа нет file",
+                "required": required,
+            })
+            blockers.append(f"у документа нет file: {title}")
+            continue
+        if not (ROOT / rel).is_file():
+            rows.append({
+                "kind": title,
+                "status": "error",
+                "where": rel,
+                "note": "не читается: файла нет",
+                "required": required,
+            })
+            blockers.append(f"документ не читается: {title} ({rel})")
+            continue
         readable, detail = readability(ROOT / rel)
         if kind == "rp-template":
             days = (dt.date.today() - dt.date.fromtimestamp(
@@ -176,14 +196,28 @@ def build() -> tuple[list[dict], list[str]]:
         else:
             fresh_status, fresh_note = freshness(doc)
         prov_status, prov_note = provenance(doc)
+        hard_source_error = False
+        if kind != "rp-template" and required:
+            if prov_status != "ok":
+                blockers.append(
+                    f"документ без подтверждённого источника: {title} ({prov_note})"
+                )
+                hard_source_error = True
+            if not str(doc.get("checked") or "").strip():
+                blockers.append(f"документ без даты сверки: {title}")
+                hard_source_error = True
         status = "ok"
         notes = []
+        if kind != "rp-template" and not rel.startswith("syllabus/normative/"):
+            notes.append(f"путь «{rel}» указан не от корня syllabus/normative/")
         if not readable:
             status = "error"
             notes.append(f"не читается: {detail}")
             blockers.append(f"документ не читается: {title} ({rel})")
         else:
             notes.append(detail)
+        if hard_source_error:
+            status = "error"
         notes.append(fresh_note)
         notes.append(prov_note)
         if status == "ok" and (fresh_status == "warn" or prov_status == "warn"):
@@ -226,7 +260,7 @@ def to_markdown(rows: list[dict], blockers: list[str]) -> str:
                       "преподавателя → искать официальный источник в интернете; "
                       "после находки записать URL, дату сверки и `provenance: internet`.", ""]
     else:
-        lines += ["Этап 1 можно начинать: обязательные документы на месте и читаются.", ""]
+        lines += ["К РП можно приступать: обязательные документы на месте и читаются.", ""]
     return "\n".join(lines)
 
 

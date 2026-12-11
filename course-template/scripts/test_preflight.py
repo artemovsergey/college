@@ -75,9 +75,12 @@ class PreflightTest(unittest.TestCase):
             self.add_doc("uchebny-plan", "Учебный план", "syllabus/normative/uchebny-plan.docx"),
         ]
         self.write_normative(docs)
-        result = self.run_gate()
+        result = self.run_gate("--write")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("к РП можно приступать", result.stdout)
+        report = (self.root / "docs" / "preflight.md").read_text(encoding="utf-8")
+        self.assertIn("К РП можно приступать", report)
+        self.assertNotIn("Этап 1 можно начинать", report)
 
     def test_missing_listed_file_blocks(self) -> None:
         docs = [
@@ -90,7 +93,7 @@ class PreflightTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("не читается", result.stdout)
 
-    def test_internet_without_url_warns(self) -> None:
+    def test_internet_without_url_blocks(self) -> None:
         docs = [
             self.add_doc("fgos", "ФГОС", "syllabus/normative/fgos.txt",
                          provenance="internet"),
@@ -98,8 +101,45 @@ class PreflightTest(unittest.TestCase):
         ]
         self.write_normative(docs)
         result = self.run_gate()
-        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("URL не записан", result.stdout)
+
+    def test_missing_provenance_blocks(self) -> None:
+        docs = [
+            self.add_doc("fgos", "ФГОС", "syllabus/normative/fgos.txt",
+                         provenance=None),
+            self.add_doc("uchebny-plan", "Учебный план", "syllabus/normative/uchebny-plan.docx"),
+        ]
+        self.write_normative(docs)
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("источник не помечен", result.stdout)
+
+    def test_missing_checked_blocks(self) -> None:
+        docs = [
+            self.add_doc("fgos", "ФГОС", "syllabus/normative/fgos.txt",
+                         checked=None),
+            self.add_doc("uchebny-plan", "Учебный план", "syllabus/normative/uchebny-plan.docx"),
+        ]
+        self.write_normative(docs)
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("дата сверки не указана", result.stdout)
+
+    def test_missing_file_blocks(self) -> None:
+        docs = [
+            {
+                "id": "fgos",
+                "title": "ФГОС",
+                "provenance": "repo",
+                "checked": dt.date.today().isoformat(),
+            },
+            self.add_doc("uchebny-plan", "Учебный план", "syllabus/normative/uchebny-plan.docx"),
+        ]
+        self.write_normative(docs)
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("нет file", result.stdout)
 
     def test_stale_date_warns(self) -> None:
         docs = [

@@ -78,6 +78,12 @@ class RepoGateTest(unittest.TestCase):
         self.assertIn("qualification", result.stdout)
         self.assertIn("нет ФГОС", result.stdout)
 
+    def test_stage_names_in_deferred_warnings(self) -> None:
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("этап КТП", result.stdout)
+        self.assertNotIn("этап 2", result.stdout)
+
     def test_missing_normative_file_fails(self) -> None:
         write(self.root / "syllabus" / "normative.yml", """\
 documents:
