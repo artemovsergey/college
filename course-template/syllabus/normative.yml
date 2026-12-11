@@ -1,29 +1,5 @@
 schema: 1
 documents:
-  - id: fgos-09.02.07
-    title: ФГОС СПО по специальности 09.02.07 «Информационные системы и программирование»
-    number: "1547"
-    date: "2016-12-09"
-    source: "Минобрнауки России"
-    file: "syllabus/normative/fgos-09.02.07-1547.txt"
-    original: "syllabus/normative/fgos-09.02.07-1547.html"
-    status: official
-    used_for: [rp, ktp]
-    provenance: repo
-    checked: "2026-11-30"
-
-  - id: profstandard-06.011
-    title: Профессиональный стандарт «Администратор баз данных»
-    number: "408н"
-    date: "2023-04-27"
-    source: "Минтруд России"
-    file: "syllabus/normative/profstandard-06.011-408n.txt"
-    original: "syllabus/normative/profstandard-06.011-408n.docx"
-    status: official
-    used_for: [rp]
-    provenance: repo
-    checked: "2026-11-30"
-
   - id: polozhenie-umk
     title: Положение об УМК учебной дисциплины (профессионального модуля)
     number: ""
@@ -45,6 +21,8 @@ documents:
     original: "syllabus/normative/metodrekomendacii-ktp.docx"
     status: local
     used_for: [ktp]
+    provenance: repo
+    checked: "2026-11-30"
 
   - id: polozhenie-lr-pr
     title: Положение о лабораторных и практических работах

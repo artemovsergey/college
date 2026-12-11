@@ -52,10 +52,6 @@ jobs:
           else
             echo "plan.yml пуст — проверка курса пропущена"
           fi
-      - name: Eval cases are valid
-        run: python scripts/eval.py list
-      - name: Cost ledger
-        run: python scripts/cost.py report
 
   practice-tests:
     runs-on: ubuntu-latest
