@@ -7,7 +7,7 @@ permissions:
     resource: "*"
     effect: allow
   - action: edit
-    resource: "/home/user1/.config/**"
+    resource: "**/.config/**"
     effect: deny
   - action: edit
     resource: "**/.env"

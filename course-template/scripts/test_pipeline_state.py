@@ -772,6 +772,49 @@ class ReportIdentityTest(unittest.TestCase):
             target = self.pipeline.target_for_stage(stage)
             self.assertEqual(key, getattr(target, "report_key", ""))
 
+    def test_refresh_plan_rebuilds_stale_plan(self) -> None:
+        self.write("course.yaml", """course:
+  code: "МДК 01.03"
+  title: "Курс"
+  specialty: "09.02.07"
+  group: "ИБ-243"
+  year: "2026/2027"
+  teacher: "Иванов И.И."
+hours:
+  total: 2
+  theory: 2
+  practice: 0
+""")
+        self.write("syllabus/ktp.yml", """schema: 1
+scope:
+  mdk: "МДК 01.03"
+  semester: 5
+  mdk_total: 2
+  semester_total: 2
+hours:
+  total: 2
+  theory: 2
+  practice: 0
+  selfstudy: 0
+sections:
+  - number: 1
+    title: "Основы"
+    hours: 2
+    lessons:
+      - number: 1
+        id: "1-l1"
+        topic: "Введение"
+        hours: 2
+        kind: lecture
+        file: "course/chapter-01/lecture-01.md"
+        outcomes: []
+""")
+        self.write("syllabus/outcomes.yml", "schema: 1\noutcomes: []\n")
+        self.write("plan.yml", "stale: true\n")
+        ok, reason = self.pipeline.refresh_plan()
+        self.assertTrue(ok, reason)
+        self.assertIn("1-l1", (self.root / "plan.yml").read_text(encoding="utf-8"))
+
     def test_repo_ready_uses_check_repo_gate(self) -> None:
         self.write("course.yaml", """course:
   code: "МДК 01.03"

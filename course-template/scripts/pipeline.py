@@ -582,6 +582,39 @@ def audit(strict: bool = True) -> int:
     return 0
 
 
+def refresh_plan() -> tuple[bool, str]:
+    """Пересобрать plan.yml из КТП и frontmatter перед очередным шагом run."""
+    if not (ROOT / "syllabus" / "ktp.yml").exists():
+        return True, ""
+    if not (ROOT / "plan.yml").exists():
+        return True, ""
+    script = (
+        Path(__file__).resolve().parent.parent
+        / ".agents"
+        / "skills"
+        / "build-course-plan"
+        / "scripts"
+        / "build_plan.py"
+    )
+    if not script.exists():
+        return True, ""
+    result = subprocess.run(
+        [sys.executable, str(script), "--root", str(ROOT)],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode == 0:
+        return True, ""
+    errors = [
+        line.removeprefix("ERROR: ").strip()
+        for line in (result.stdout + result.stderr).splitlines()
+        if line.startswith("ERROR: ")
+    ]
+    detail = "; ".join(errors[:3]) or "build_plan.py завершился с ошибкой"
+    return False, f"plan.yml не пересобран: {detail}"
+
+
 def plan_lessons() -> list[dict[str, Any]]:
     return [lesson for _section, lesson in iter_lessons(load("plan.yml"))]
 
@@ -1978,6 +2011,10 @@ def _run_loop(
     steps = 0
 
     while steps < max_steps:
+        ok, reason = refresh_plan()
+        if not ok:
+            print(f"ERROR: {reason}")
+            return 1
         target = locate_target(
             forced_key=forced or None,
             stage_filter=stage,
