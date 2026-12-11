@@ -87,7 +87,7 @@ GitHub) → официальный источник в интернете → п
 практика не идёт раньше лекции-опоры. Сверка
 КТП с учебным планом остаётся ручной: план — docx с объединёнными ячейками,
 надёжно разобрать его автоматически нельзя, поэтому расхождение фиксируется
-в `docs/ktp-review.md` и решается преподавателем.
+в `docs/ktp-notes.md` и решается преподавателем.
 
 ## Этапы и ворота
 
@@ -96,9 +96,9 @@ GitHub) → официальный источник в интернете → п
 | 1. Репозиторий | `course-architect-agent` / `init-course-repository` | тип, специальность, модуль, МДК/УД, часы, шаблон | репозиторий, `course.yaml`, `AGENTS.md`, `syllabus/`, заготовка CI | `scripts/check_repo.py`: структура, обязательные поля `course.yaml`, часы, секреты; нормативка — предупреждения |
 | 2. РП | `course-architect-agent` / `create-rp` | нормативка, шаблон РП, часы, компетенции | `rp.yml`, `rp.md`, `rp.docx`, `normative.yml`, матрица | часы, ПК/ОК, разделы шаблона, нет `{{ }}`/`TODO`, методист «РП/КТП» |
 | 3. КТП | `course-architect-agent` / `create-ktp` | утверждённая РП, семестр, группа, шаблон КТП | `ktp.yml`, `ktp.md`, `ktp.docx`, заготовки | часы семестра, практика после лекции, нет раздела без практики, методист |
-| 4. План | `course-architect-agent` / `build-course-plan` | `course.yaml`, `ktp.yml`, заготовки, outcomes | `plan.yml`, `README.md`, `docs/plan-review.md` | `build_plan.py --check` без E, расхождения с КТП объяснены, `build_readme.py --check` зелёный |
+| 4. План | `course-architect-agent` / `build-course-plan` | `course.yaml`, `ktp.yml`, заготовки, outcomes | `plan.yml`, `README.md`, `docs/plan-notes.md` | `build_plan.py --check` без E, расхождения с КТП объяснены, `build_readme.py --check` зелёный, методист по `course-plan` |
 | 5. Материалы | `content-agent` / скилл по `kind` | занятие из `plan.yml`, лекция-пререквизит | `course/**/*.md`, `solutions/practice-NN/`, `presentations/...` | `check_materials.py`, `exec_examples.py`, тесты эталона зелёные, методист по рубрике со шкалой, для практики — прогон `methodist-agent` (режим студента) |
-| 6. УМК | — (скрипт) / `build_umk.py` | материалы, `plan.yml`, `ktp.yml`, `rp.md`, `ktp.md`, `templates/titlepage.md` | `dist/umk/umk.md`, `umk.docx`, приложения | `scripts/build_umk.py` без ERROR, титул заполнен, состав выпуска перечислен |
+| 6. УМК | `methodist-agent` / `build_umk.py` + `umk-layout` | материалы, `plan.yml`, `ktp.yml`, `rp.md`, `ktp.md`, `templates/titlepage.md` | `dist/umk/umk.md`, `umk.docx`, приложения | `scripts/build_umk.py` без ERROR, титул заполнен, состав выпуска перечислен, методист по `umk-layout` |
 | 7. Публикация | CI / вручную | `dist/`, материалы Markdown | `dist/site/` (страницы курса), `dist/pdf/*.pdf`, `dist/umk/umk.pdf`, `dist/presentations/*.pptx`, `*.pdf` | `scripts/build_site.py` собирает сайт, `scripts/check_links.py` не находит битых ссылок, PPTX проходит `check_presentation_layout.py` |
 
 ## Что нужно к какому этапу
@@ -197,8 +197,9 @@ scores:
 - `object_sha` считается от текста файла; `pipeline.py status` сравнивает его с
   текущим и сбрасывает статус при расхождении. Отпечаток текущей версии:
   `python3 scripts/pipeline.py sha <файл>` (в `status --json` он тоже виден).
-- `object_id` — id занятия; по нему отчёт лежит в `docs/reviews/<id>/`. В старом
-  формате `docs/<stem>-review.md` поле необязательно.
+- `object_id` — id артефакта: `rp`, `ktp`, `plan`, `umk` или id занятия. По нему
+  отчёт лежит в `docs/reviews/<id>/`. В старом формате
+  `docs/<stem>-review.md` поле необязательно.
 - `return_to` — адрес возврата, если проверка не прошла: `repo`, `rp`, `ktp`,
   `plan`, `umk`, `publish`, `none` или id занятия. Методист указывает самый
   ранний дефект: если ошибка в источнике, возврат идёт туда, а не на повторную

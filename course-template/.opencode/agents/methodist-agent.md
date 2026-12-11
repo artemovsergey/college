@@ -75,18 +75,6 @@ permissions:
   - action: shell
     resource: "dotnet *"
     effect: allow
-  - action: shell
-    resource: "bash *"
-    effect: allow
-  - action: shell
-    resource: "mkdir *"
-    effect: allow
-  - action: shell
-    resource: "cp *"
-    effect: allow
-  - action: shell
-    resource: "rm /tmp/opencode/*"
-    effect: allow
 ---
 
 # Методист

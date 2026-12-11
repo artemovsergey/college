@@ -2,7 +2,7 @@
 rubric: course-plan
 version: 1
 updated: 2026-12-01
-applies_to: plan.yml, docs/plan-review.md
+applies_to: plan.yml, docs/reviews/plan/review.md
 ---
 
 # Рубрика «План сборки»
@@ -46,4 +46,5 @@ applies_to: plan.yml, docs/plan-review.md
 ## Обязательный прогон
 
 `python3 scripts/pipeline.py check` и `python3 .agents/skills/build-course-plan/scripts/build_plan.py --check`.
-Отчёт — `docs/plan-review.md` с frontmatter (`object: plan.yml`).
+Отчёт методиста — `docs/reviews/plan/review.md` с frontmatter (`object: plan.yml`).
+Заметки автора — `docs/plan-notes.md`.

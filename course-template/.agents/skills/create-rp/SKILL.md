@@ -109,8 +109,9 @@ description: Создаёт рабочую программу ПМ или УД �
    `templates/rp-ud.docx` через `docxtpl` или
    `python-docx`. Если в шаблоне нет placeholders, допустима сборка из `rp.md`
    с сохранением структуры; отклонение записать в отчёт.
-8. **Проверить и сдать.** Пройти чек-лист, написать `docs/rp-review.md`,
-   передать методисту, затем преподавателю.
+8. **Проверить и сдать.** Пройти чек-лист, записать решения и расхождения
+   в `docs/rp-notes.md`, передать преподавателю. Отчёт методиста
+   (`docs/reviews/rp/review.md`) пишет только `methodist-agent`.
 
 ## Структура `rp.yml`
 
@@ -207,7 +208,7 @@ control:
 5. **Контроль и оценка результатов** — ПК/ОК, показатели, методы.
 
 Если шаблон РП УД или ФГОС 4 отличается, следовать шаблону. Расхождение
-записать в `docs/rp-review.md`.
+записать в `docs/rp-notes.md`.
 
 ## Проверки
 
@@ -220,7 +221,7 @@ control:
 - В `normative.yml` у каждого документа есть файл или URL и назначение.
 - Нет вымышленных приказов, номеров, API и версий.
 - Стек соответствует `course.yaml`; устаревшие API не используются.
-- `docs/rp-review.md` объясняет решения и расхождения.
+- `docs/rp-notes.md` объясняет решения и расхождения.
 
 ## Запреты
 
@@ -233,4 +234,4 @@ control:
 ## Результат
 
 `syllabus/rp.yml`, `syllabus/rp.md`, `syllabus/rp.docx`, `syllabus/normative.yml`,
-`syllabus/outcomes.yml`, `syllabus/competency-matrix.md`, `docs/rp-review.md`.
+`syllabus/outcomes.yml`, `syllabus/competency-matrix.md`, `docs/rp-notes.md`.

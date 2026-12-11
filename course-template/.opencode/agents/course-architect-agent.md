@@ -31,6 +31,12 @@ permissions:
     resource: "docs/student-run*.md"
     effect: deny
   - action: edit
+    resource: "docs/*-review*.md"
+    effect: deny
+  - action: edit
+    resource: "docs/reviews/**"
+    effect: deny
+  - action: edit
     resource: "docs/*-recheck*.md"
     effect: deny
   - action: shell
@@ -113,7 +119,7 @@ permissions:
 - Roadmap.sh, вакансии и статьи — только для актуальности стека, с пометкой
   «не нормативно».
 - Часы и состав занятий не меняй без решения преподавателя. Расхождение
-  фиксируй в `docs/rp-review.md` или `docs/ktp-review.md`.
+  фиксируй в `docs/rp-notes.md` или `docs/ktp-notes.md`.
 
 ## Границы
 

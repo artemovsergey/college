@@ -81,7 +81,10 @@ class Repo:
         (self.root / "course" / "chapter-01").mkdir(parents=True)
         (self.root / "docs").mkdir()
         (self.root / "plan.yml").write_text(PLAN, encoding="utf-8")
-        (self.root / "docs" / "plan-review.md").write_text("# План\n\nПроверен.\n", encoding="utf-8")
+        (self.root / "docs" / "reviews" / "plan").mkdir(parents=True)
+        (self.root / "docs/reviews/plan/review.md").write_text(
+            report("да", "plan.yml", sha(PLAN)), encoding="utf-8"
+        )
         (self.root / "course/chapter-01/lecture-01.md").write_text(LESSON, encoding="utf-8")
         (self.root / "course/chapter-01/practice-01.md").write_text(PRACTICE, encoding="utf-8")
 
@@ -236,16 +239,16 @@ class PipelineStateTest(unittest.TestCase):
 
     def test_next_without_plan_starts_at_repository(self) -> None:
         (self.repo.root / "plan.yml").unlink()
-        (self.repo.root / "docs" / "plan-review.md").unlink()
+        (self.repo.root / "docs" / "reviews" / "plan" / "review.md").unlink()
         result = self.repo.run("next")
         self.assertIn("этап 1", result.stdout.lower())
         self.assertIn("course-architect-agent", result.stdout)
 
     def test_next_requires_plan_review(self) -> None:
-        (self.repo.root / "docs" / "plan-review.md").unlink()
+        (self.repo.root / "docs" / "reviews" / "plan" / "review.md").unlink()
         result = self.repo.run("next")
         self.assertIn("этап 4", result.stdout.lower())
-        self.assertIn("plan-review", result.stdout)
+        self.assertIn("reviews/plan", result.stdout)
 
     def test_return_to_is_visible_in_status(self) -> None:
         self.repo.write(
@@ -354,9 +357,7 @@ class PipelineStateTest(unittest.TestCase):
         data = json.loads(self.repo.run("state", "--json").stdout)
         stage3 = data["stages"][3]
         self.assertTrue(any(a["path"] == "plan.yml" and a["exists"] for a in stage3["artifacts"]))
-        self.assertTrue(
-            any(a["path"] == "docs/plan-review.md" and a["exists"] for a in stage3["artifacts"])
-        )
+        self.assertEqual("docs/reviews/plan/review.md", stage3["report"]["path"])
         stage4 = data["stages"][4]
         self.assertEqual(stage4["report"]["path"], "docs/lecture-01-review-1.md")
         self.assertEqual(stage4["report"]["verdict"], "нет")
@@ -734,6 +735,42 @@ class ReportIdentityTest(unittest.TestCase):
             "docs/reviews/1-l1/recheck-2.md",
             self.pipeline.next_report_path("lecture-01", "1-l1"),
         )
+
+    def test_rp_review_is_methodist_report_not_author_notes(self) -> None:
+        self.write("syllabus/rp.md", "# РП\n")
+        self.write("syllabus/rp.yml", "schema: 1\n")
+        self.write("docs/rp-review.md", "# Заметки автора\n")
+        self.assertFalse(self.pipeline.stage1_ready()[0])
+        self.write(
+            "docs/reviews/rp/review.md",
+            report("да", "syllabus/rp.md", sha("# РП\n")),
+        )
+        self.assertTrue(self.pipeline.stage1_ready()[0])
+
+    def test_plan_requires_methodist_report(self) -> None:
+        self.write("plan.yml", PLAN)
+        self.write("docs/plan-review.md", "# Заметки автора\n")
+        self.assertFalse(self.pipeline.stage3_ready()[0])
+        self.write(
+            "docs/reviews/plan/review.md",
+            report("да", "plan.yml", sha(PLAN)),
+        )
+        self.assertTrue(self.pipeline.stage3_ready()[0])
+
+    def test_umk_requires_methodist_report(self) -> None:
+        self.write("dist/umk/umk.md", "# УМК\n")
+        self.assertFalse(self.pipeline.stage5_ready()[0])
+        self.write(
+            "docs/reviews/umk/review.md",
+            report("да", "dist/umk/umk.md", sha("# УМК\n")),
+        )
+        self.assertTrue(self.pipeline.stage5_ready()[0])
+
+    def test_stage_targets_have_report_keys(self) -> None:
+        expected = {1: "rp", 2: "ktp", 3: "plan", 5: "umk"}
+        for stage, key in expected.items():
+            target = self.pipeline.target_for_stage(stage)
+            self.assertEqual(key, getattr(target, "report_key", ""))
 
     def test_site_uses_rejected_status(self) -> None:
         self.write(

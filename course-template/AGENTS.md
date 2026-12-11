@@ -97,8 +97,9 @@ course-<slug>/
 | КТП | `methodist-agent`, рубрика `_shared/rubrics/rp-ktp.md` | часы семестра сходятся, практика идёт после лекции-опоры, нет раздела без практики |
 | Входной контроль перед РП | `course-architect-agent` + `scripts/preflight.py` | ФГОС, учебный план и шаблон РП на месте и читаются; у каждого документа помечен источник (`repo`/`user`/`internet`) и дата сверки |
 | КТП ↔ РП | `scripts/check_ktp.py` | объём МДК (`scope.mdk_total`) и семестра (`scope.semester_total`) сходится, компетенции МДК покрыты, практика не раньше лекции-опоры |
+| План | `methodist-agent`, рубрика `_shared/rubrics/course-plan.md` | часы сходятся с КТП и семестром, ID уникальны, пути занятий существуют, расхождения объяснены |
 | Материал | `methodist-agent`, рубрика `material-lecture` / `material-practice` / `material-presentation` + `scripts/check_materials.py` + `scripts/exec_examples.py` + прогон в режиме студента | оценки по шкале 1–5 не ниже порогов; стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
-| УМК | `methodist-agent`, рубрика «оформление» + `scripts/build_umk.py` | титул заполнен, состав выпуска перечислен, приложения и источники на месте; сборка без ошибок |
+| УМК | `methodist-agent`, рубрика `_shared/rubrics/umk-layout.md` + `scripts/build_umk.py` | титул заполнен, состав выпуска перечислен, приложения и источники на месте; сборка без ошибок |
 | Публикация | CI + `scripts/check_links.py` | сайт собран из тех же Markdown, PDF напечатан из сайта, битых локальных ссылок нет |
 | Статусы | `scripts/pipeline.py audit` | ни одного материала в `unverified`, `rejected`, `stale` или `awaiting-student`: проверка привязана к версии текста |
 | Единство правил | `scripts/check_docs_drift.py` | рубрика не скопирована в агента или скилл, конфиги не разошлись, отчёты ссылаются на актуальную рубрику |

@@ -600,14 +600,15 @@ def lesson_index(lid: str) -> int:
     return -1
 
 
-def review_ready(object_rel: str, stem: str) -> tuple[bool, str]:
+def review_ready(object_rel: str, stem: str, key: str = "") -> tuple[bool, str]:
     """Проверенный методистом артефакт: отчёт есть и привязан к версии."""
     material = ROOT / object_rel
     if not material.exists():
         return False, f"нет файла {object_rel}"
-    reports = find_reports(stem)
+    reports = find_reports(stem, key)
     if not reports:
-        return False, f"нет отчёта docs/{stem}-review.md"
+        expected = next_report_path(stem, key)
+        return False, f"нет отчёта методиста: {expected}"
     state, reason = report_state(reports[-1], material)
     return state == "reviewed", reason
 
@@ -627,28 +628,26 @@ def stage1_ready() -> tuple[bool, str]:
     for rel in ("syllabus/rp.md", "syllabus/rp.yml"):
         if not (ROOT / rel).exists():
             return False, f"нет {rel}"
-    return review_ready("syllabus/rp.md", "rp")
+    return review_ready("syllabus/rp.md", "rp", "rp")
 
 
 def stage2_ready() -> tuple[bool, str]:
     for rel in ("syllabus/ktp.md", "syllabus/ktp.yml"):
         if not (ROOT / rel).exists():
             return False, f"нет {rel}"
-    return review_ready("syllabus/ktp.md", "ktp")
+    return review_ready("syllabus/ktp.md", "ktp", "ktp")
 
 
 def stage3_ready() -> tuple[bool, str]:
     if not plan_lessons():
         return False, "plan.yml без разделов"
-    if not (ROOT / "docs" / "plan-review.md").exists():
-        return False, "нет docs/plan-review.md"
-    return True, ""
+    return review_ready("plan.yml", "plan", "plan")
 
 
 def stage5_ready() -> tuple[bool, str]:
     if not (ROOT / "dist" / "umk" / "umk.md").exists():
         return False, "УМК не собран"
-    return True, ""
+    return review_ready("dist/umk/umk.md", "umk", "umk")
 
 
 def stage6_ready() -> tuple[bool, str]:
@@ -681,6 +680,7 @@ def target_for_stage(stage: int) -> Target:
             skill="create-rp",
             object="syllabus/rp.md",
             report_stem="rp",
+            report_key="rp",
             rubric="rp-ktp@1",
             gates=["python3 scripts/preflight.py"],
             review=True,
@@ -696,6 +696,7 @@ def target_for_stage(stage: int) -> Target:
             skill="create-ktp",
             object="syllabus/ktp.md",
             report_stem="ktp",
+            report_key="ktp",
             rubric="rp-ktp@1",
             gates=["python3 scripts/check_ktp.py"],
             review=True,
@@ -710,10 +711,14 @@ def target_for_stage(stage: int) -> Target:
             agent="course-architect-agent",
             skill="build-course-plan",
             object="plan.yml",
+            report_stem="plan",
+            report_key="plan",
+            rubric="course-plan@1",
             gates=[
                 "python3 .agents/skills/build-course-plan/scripts/build_plan.py --check",
                 "python3 scripts/pipeline.py check",
             ],
+            review=True,
         )
     if stage == 4:
         target = material_target()
@@ -735,8 +740,11 @@ def target_for_stage(stage: int) -> Target:
             agent="",
             skill="",
             object="dist/umk/umk.md",
+            report_stem="umk",
+            report_key="umk",
+            rubric="umk-layout@1",
             gates=["python3 scripts/build_umk.py"],
-            review=False,
+            review=True,
         )
     if stage == 6:
         ok, reason = stage6_ready()
@@ -891,7 +899,7 @@ def locate_target(
         return target_for_key(lesson_filter)
     if stage_filter is not None:
         if stage_filter == 4:
-            if not plan_lessons() or not (ROOT / "docs" / "plan-review.md").exists():
+            if not stage3_ready()[0]:
                 return target_for_stage(3)
             return material_target()
         return target_for_stage(stage_filter)
@@ -905,7 +913,7 @@ def locate_target(
             return target_for_stage(2)
         return target_for_stage(3)
 
-    if not (ROOT / "docs" / "plan-review.md").exists():
+    if not stage3_ready()[0]:
         return target_for_stage(3)
 
     target = material_target()
@@ -992,7 +1000,7 @@ def stage_artifact_paths(stage: int, target: Target | None) -> list[str]:
         0: ["course.yaml", "AGENTS.md", "syllabus/normative.yml"],
         1: ["syllabus/rp.md", "syllabus/rp.yml"],
         2: ["ktp.md", "ktp.yml"],
-        3: ["plan.yml", "docs/plan-review.md"],
+        3: ["plan.yml"],
         5: ["dist/umk/umk.md"],
         6: ["dist/site/index.html"],
     }
@@ -1041,8 +1049,8 @@ def report_payload(path: Path | None) -> dict[str, Any] | None:
     }
 
 
-def latest_stage_report(stem: str) -> Path | None:
-    reports = find_reports(stem)
+def latest_stage_report(stem: str, key: str = "") -> Path | None:
+    reports = find_reports(stem, key)
     return reports[-1] if reports else None
 
 
@@ -1060,18 +1068,17 @@ def latest_lesson_report() -> Path | None:
 
 def stage_report_path(stage: int, target: Target | None) -> Path | None:
     if stage == 1:
-        return latest_stage_report("rp")
+        return latest_stage_report("rp", "rp")
     if stage == 2:
-        return latest_stage_report("ktp")
+        return latest_stage_report("ktp", "ktp")
     if stage == 3:
-        plan_review = ROOT / "docs" / "plan-review.md"
-        return plan_review if plan_review.exists() else None
+        return latest_stage_report("plan", "plan")
     if stage == 4:
         if target is not None:
             return latest_report(target)
         return latest_lesson_report()
     if stage == 5:
-        return latest_stage_report("umk")
+        return latest_stage_report("umk", "umk")
     return None
 
 
@@ -1796,7 +1803,7 @@ def agent_prompt(target: Target, attempt: int) -> str:
     ]
     if target.stage == 3:
         lines.append(
-            "Проверь plan.yml и создай или обнови `docs/plan-review.md` "
+            "Проверь plan.yml и создай или обнови `docs/plan-notes.md` "
             "по рубрике `course-plan@1`. plan.yml руками не правь."
         )
     if target.stage == 4:
