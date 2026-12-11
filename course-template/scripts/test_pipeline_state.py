@@ -207,7 +207,7 @@ class PipelineStateTest(unittest.TestCase):
     def test_next_points_to_unfinished_lesson(self) -> None:
         result = self.repo.run("next")
         self.assertIn("1-l1", result.stdout)
-        self.assertIn("lecturer-agent", result.stdout)
+        self.assertIn("content-agent", result.stdout)
 
     def test_next_without_plan_starts_at_repository(self) -> None:
         (self.repo.root / "plan.yml").unlink()
@@ -248,7 +248,7 @@ class PipelineStateTest(unittest.TestCase):
     def test_run_dry_run_shows_agent(self) -> None:
         result = self.repo.run("run", "--dry-run")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("lecturer-agent", result.stdout)
+        self.assertIn("content-agent", result.stdout)
         self.assertIn("--yes", result.stdout)
 
     def test_run_blocks_after_three_failed_attempts(self) -> None:
@@ -301,7 +301,7 @@ class PipelineStateTest(unittest.TestCase):
         self.assertIn("Следующий шаг: этап 5", nxt.stdout)
         self.assertEqual(data["current"]["stage"], 4)
         self.assertEqual(data["current"]["key"], "1-l1")
-        self.assertEqual(data["current"]["agent"], "lecturer-agent")
+        self.assertEqual(data["current"]["agent"], "content-agent")
         self.assertEqual(data["current"]["skill"], "write-deep-lecture")
 
     def test_state_lessons_and_stage_statuses(self) -> None:
@@ -386,7 +386,7 @@ class PipelineStateTest(unittest.TestCase):
                     "attempt": 2,
                     "max_attempts": 3,
                     "phase": "agent",
-                    "agent": "lecturer-agent",
+                    "agent": "content-agent",
                     "skill": "write-deep-lecture",
                 }
             ),
@@ -428,7 +428,7 @@ class PipelineStateTest(unittest.TestCase):
                 "target": "1-l1",
                 "stage": 4,
                 "attempt": 1,
-                "agent": "lecturer-agent",
+                "agent": "content-agent",
                 "skill": "write-deep-lecture",
                 "code": 0,
                 "duration_s": 12.5,
@@ -470,7 +470,7 @@ class PipelineStateTest(unittest.TestCase):
         attempt = data["history"]["attempts"][0]
         self.assertEqual(attempt["stage"], 4)
         self.assertEqual(attempt["attempt"], 1)
-        self.assertEqual(attempt["agent"], "lecturer-agent")
+        self.assertEqual(attempt["agent"], "content-agent")
         self.assertEqual(attempt["gates"][0]["code"], 1)
         self.assertFalse(attempt["gates_ok"])
         self.assertEqual(attempt["return_to"], "1-l1")
@@ -529,7 +529,7 @@ class PipelineStateTest(unittest.TestCase):
                 "target": "1-l1",
                 "stage": 4,
                 "attempt": 1,
-                "agent": "lecturer-agent",
+                "agent": "content-agent",
                 "code": 0,
                 "duration_s": 1.0,
             }

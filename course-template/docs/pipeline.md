@@ -46,16 +46,9 @@ DOCX, PDF, PPTX, сайт и LMS JSON — производные артефак�
 
 | Агент | Роль | Модель |
 |---|---|---|
-| `course-architect-agent` | репозиторий, РП, КТП | `opencode-go/deepseek-v4.1-flash` |
-| `course-planner-agent` | `plan.yml`, README | `opencode-go/deepseek-v4.1-flash` |
-| `lecturer-agent` | лекции | `opencode-go/deepseek-v4.1-flash` |
-| `practitioner-agent` | практики и самостоятельные | `opencode-go/deepseek-v4.1-flash` |
-| `presenter-agent` | сценарий презентации | `opencode-go/deepseek-v4.1-flash` |
-| `presentation-html-agent` | HTML/PDF-колода | `opencode-go/deepseek-v4.1-flash` |
-| `presentation-board-agent` | доска Excalidraw | `opencode-go/deepseek-v4.1-flash` |
-| `student-agent` | слепой прогон практики | `opencode-go/deepseek-v4.1-flash` |
-| `methodist-agent` | независимая проверка | `opencode-go/deepseek-v4.1-flash` |
-| `umk-agent` | сборка УМК | `opencode-go/deepseek-v4.1-flash` |
+| `course-architect-agent` | репозиторий, РП, КТП, `plan.yml`, README | `opencode-go/deepseek-v4.1-flash` |
+| `content-agent` | лекции, практики, самостоятельные, презентации, HTML, доски | `opencode-go/deepseek-v4.1-flash` |
+| `methodist-agent` | проверка по рубрикам и слепой прогон практики | `opencode-go/deepseek-v4.1-flash` |
 
 Профили для будущего разделения лежат в `.agents/model-profiles.yml`; пока
 распределение не меняется. Проверка явных моделей —
@@ -100,9 +93,9 @@ DOCX, PDF, PPTX, сайт и LMS JSON — производные артефак�
 | 1. Репозиторий | `course-architect-agent` / `init-course-repository` | код специальности, МДК, часы, шаблон | репозиторий, `course.yaml`, `AGENTS.md`, `syllabus/`, заготовка CI | `scripts/check_repo.py`: структура, `course.yaml` без заглушек, часы сходятся, нет секретов, в нормативке есть ФГОС и учебный план |
 | 2. РП | `course-architect-agent` / `create-rp` | нормативка, шаблон РП, часы, компетенции | `rp.yml`, `rp.md`, `rp.docx`, `normative.yml`, матрица | часы, ПК/ОК, разделы шаблона, нет `{{ }}`/`TODO`, методист «РП/КТП» |
 | 3. КТП | `course-architect-agent` / `create-ktp` | утверждённая РП, семестр, группа, шаблон КТП | `ktp.yml`, `ktp.md`, `ktp.docx`, заготовки | часы семестра, практика после лекции, нет раздела без практики, методист |
-| 4. План | `course-planner-agent` / `build-course-plan` | `course.yaml`, `ktp.yml`, заготовки, outcomes | `plan.yml`, `README.md`, `docs/plan-review.md` | `build_plan.py --check` без E, расхождения с КТП объяснены, `build_readme.py --check` зелёный |
-| 5. Материалы | `lecturer-agent`, `practitioner-agent`, `presenter-agent`, `presentation-html-agent`, `presentation-board-agent` | занятие из `plan.yml`, лекция-пререквизит | `course/**/*.md`, `solutions/practice-NN/`, `presentations/...` | `check_materials.py`, `exec_examples.py`, тесты эталона зелёные, методист по рубрике со шкалой, для практики — прогон `student-agent` |
-| 6. УМК | `umk-agent` / `assemble-umk` | материалы, `plan.yml`, `ktp.yml`, `rp.md`, `ktp.md`, `templates/titlepage.md` | `dist/umk/umk.md`, `umk.docx`, приложения | `scripts/build_umk.py` без ERROR, титул заполнен, состав выпуска перечислен, методист «оформление» |
+| 4. План | `course-architect-agent` / `build-course-plan` | `course.yaml`, `ktp.yml`, заготовки, outcomes | `plan.yml`, `README.md`, `docs/plan-review.md` | `build_plan.py --check` без E, расхождения с КТП объяснены, `build_readme.py --check` зелёный |
+| 5. Материалы | `content-agent` / скилл по `kind` | занятие из `plan.yml`, лекция-пререквизит | `course/**/*.md`, `solutions/practice-NN/`, `presentations/...` | `check_materials.py`, `exec_examples.py`, тесты эталона зелёные, методист по рубрике со шкалой, для практики — прогон `methodist-agent` (режим студента) |
+| 6. УМК | — (скрипт) / `build_umk.py` | материалы, `plan.yml`, `ktp.yml`, `rp.md`, `ktp.md`, `templates/titlepage.md` | `dist/umk/umk.md`, `umk.docx`, приложения | `scripts/build_umk.py` без ERROR, титул заполнен, состав выпуска перечислен |
 | 7. Публикация | CI / вручную | `dist/`, материалы Markdown | `dist/site/` (страницы курса), `dist/pdf/*.pdf`, `dist/umk/umk.pdf`, `dist/presentations/*.pptx`, `*.pdf` | `scripts/build_site.py` собирает сайт, `scripts/check_links.py` не находит битых ссылок, PPTX проходит `check_presentation_layout.py` |
 
 ## Что нужно к какому этапу
@@ -135,7 +128,7 @@ DOCX, PDF, PPTX, сайт и LMS JSON — производные артефак�
 | `unverified` | Отчёт есть, но не переводит материал в проверенные: нет `verdict`, нет `object_sha`, проверял не методист. |
 | `rejected` | Отчёт с вердиктом «нет»: материал нельзя отдавать. |
 | `stale` | Материал изменился после проверки (`object_sha` не совпадает). |
-| `awaiting-student` | Для практики: нет прогона `student-agent` по этой версии текста или студент не прошёл. |
+| `awaiting-student` | Для практики: нет прогона `methodist-agent` (режим студента) по этой версии текста или студент не прошёл. |
 | `reviewed` | Отчёт методиста с `verdict: да` или `после исправлений`, `object_sha` совпадает с текущим текстом, для практики есть прогон студента. |
 | `ready` | То же, что `reviewed`, и занятие вошло в собранный УМК (`dist/umk/umk.md` его упоминает). |
 
@@ -212,7 +205,7 @@ python3 scripts/pipeline.py next          # что делать дальше
 python3 scripts/pipeline.py next --apply  # то же + прогон ворот
 ```
 
-`run` замыкает цикл: агент → ворота → для практики `student-agent` → отчёт
+`run` замыкает цикл: агент → ворота → для практики `methodist-agent` (режим студента) → отчёт
 `methodist-agent` → проверка статуса. Если артефакт не готов, замечания
 пишутся в `docs/rework/<key>-attempt-N.md`, а цикл повторяет артефакт или
 возвращается по `return_to` из отчёта. У каждого артефакта три попытки (первая
@@ -291,7 +284,7 @@ python3 scripts/pipeline.py sha course/chapter-01/lecture-01.md
   вариантов, слайды без заметок, потерянные схемы лекции, длинные предложения
   и канцелярит. Верхний предел объёма не проверяется: подробная лекция лучше
   короткой, вода ловится отдельными проверками.
-- Проходимость практики: роль `student-agent` проходит её по тексту в чистом
+- Проходимость практики: роль `methodist-agent` (режим студента) проходит её по тексту в чистом
   каталоге без лекции и эталона; отчёт `docs/student-run-<id>.md`. Место, где
   текст не сработал, — дефект текста, а не студента.
 - УМК `scripts/build_umk.py`: состав по Положению об УМК — титул, РП, КТП,

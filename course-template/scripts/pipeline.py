@@ -94,19 +94,21 @@ KIND_RUBRICS = {
     "lecture": "material-lecture@1",
     "practice": "material-practice@1",
     "selfwork": "material-practice@1",
+    "selfstudy": "material-practice@1",
     "lab": "material-practice@1",
     "presentation": "material-presentation@1",
 }
 KIND_AGENTS = {
-    "lecture": ("lecturer-agent", "write-deep-lecture"),
-    "practice": ("practitioner-agent", "write-guided-practice"),
-    "selfwork": ("practitioner-agent", "write-guided-practice"),
-    "lab": ("practitioner-agent", "write-guided-practice"),
-    "presentation": ("presenter-agent", "build-presentation"),
+    "lecture": ("content-agent", "write-deep-lecture"),
+    "practice": ("content-agent", "write-guided-practice"),
+    "selfwork": ("content-agent", "write-guided-practice"),
+    "selfstudy": ("content-agent", "write-guided-practice"),
+    "lab": ("content-agent", "write-guided-practice"),
+    "presentation": ("content-agent", "build-presentation"),
 }
 PRESENTATION_BUILDERS = (
-    ("presentation-html-agent", "build-presentation-html"),
-    ("presentation-board-agent", "build-presentation-board"),
+    ("content-agent", "build-presentation-html"),
+    ("content-agent", "build-presentation-board"),
 )
 # Команда запуска агента. Меняется флагом --agent-cmd, чтобы тесты и
 # другие оболочки не зависели от opencode.
@@ -300,7 +302,7 @@ def lesson_state(
     if kind in PRACTICE_KINDS:
         runs = student_reports(lid)
         if not runs:
-            return "awaiting-student", "нет прогона student-agent по практике"
+            return "awaiting-student", "нет прогона методиста в режиме студента"
         run_head = read_frontmatter(runs[-1])
         run_verdict = str(run_head.get("verdict", "")).strip().lower()
         if not run_head:
@@ -584,7 +586,7 @@ def stage3_ready() -> tuple[bool, str]:
 def stage5_ready() -> tuple[bool, str]:
     if not (ROOT / "dist" / "umk" / "umk.md").exists():
         return False, "УМК не собран"
-    return review_ready("dist/umk/umk.md", "umk")
+    return True, ""
 
 
 def stage6_ready() -> tuple[bool, str]:
@@ -643,7 +645,7 @@ def target_for_stage(stage: int) -> Target:
             "plan",
             "План сборки plan.yml",
             reason or "план не проверен",
-            agent="course-planner-agent",
+            agent="course-architect-agent",
             skill="build-course-plan",
             object="plan.yml",
             gates=[
@@ -657,14 +659,12 @@ def target_for_stage(stage: int) -> Target:
             5,
             "umk",
             "Учебно-методический комплекс",
-            reason or "УМК не проверен",
-            agent="umk-agent",
-            skill="assemble-umk",
+            reason or "УМК не собран",
+            agent="",
+            skill="",
             object="dist/umk/umk.md",
-            report_stem="umk",
-            rubric="umk-layout@1",
             gates=["python3 scripts/build_umk.py"],
-            review=True,
+            review=False,
         )
     if stage == 6:
         ok, reason = stage6_ready()
@@ -1508,9 +1508,11 @@ def print_target(target: Target) -> None:
     if target.agent:
         print(f"Агент: {target.agent}, скилл: {target.skill}")
     if target.builders:
-        print("Сборщики: " + ", ".join(agent for agent, _ in target.builders))
+        builders = list(dict.fromkeys(
+            f"{agent} ({skill})" for agent, skill in target.builders))
+        print("Сборщики: " + ", ".join(builders))
     if target.student:
-        print("Дополнительно: student-agent проходит практику по тексту")
+        print("Дополнительно: методист проходит практику по тексту")
     if target.gates:
         print("Ворота этапа:")
         for gate in target.gates:
@@ -1707,7 +1709,7 @@ def agent_prompt(target: Target, attempt: int) -> str:
         )
         if target.student:
             lines.append(
-                "Не запускай student-agent: пайплайн запустит его сам после ворот."
+                "Не запускай методиста: пайплайн запустит его сам после ворот."
             )
     if feedback.exists():
         lines.append(
@@ -2005,26 +2007,26 @@ def _run_loop(
                     key=key,
                     attempt=attempt,
                     max_attempts=max_attempts,
-                    agent="student-agent",
+                    agent="methodist-agent",
                 )
-                code, output, duration = run_agent("student-agent", student_prompt(target), timeout)
+                code, output, duration = run_agent("methodist-agent", student_prompt(target), timeout)
                 journal(
                     {
                         "event": "agent",
                         "target": key,
                         "stage": target.stage,
                         "attempt": attempt,
-                        "agent": "student-agent",
+                        "agent": "methodist-agent",
                         "skill": "",
                         "code": code,
                         "duration_s": duration,
                     }
                 )
-                evidence += f"\nstudent-agent: {output[-3000:]}"
+                evidence += f"\nmethodist-agent (student): {output[-3000:]}"
                 after_sha = file_sha(material)
                 if after_sha != before_sha:
                     last_reason = (
-                        "student-agent изменил материал во время прогона — "
+                        "методист изменил материал во время прогона — "
                         "прогон недействителен"
                     )
                     evidence += (
@@ -2134,7 +2136,7 @@ def _run_loop(
 def student_run_ok(target: Target) -> tuple[bool, str]:
     runs = student_reports(target.key)
     if not runs:
-        return False, "нет прогона student-agent"
+        return False, "нет прогона методиста в режиме студента"
     head = read_frontmatter(runs[-1])
     if not head:
         return False, f"{runs[-1].name}: нет frontmatter"

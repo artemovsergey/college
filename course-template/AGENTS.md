@@ -65,16 +65,16 @@ course-<slug>/
 | Архитектор курса | `course-architect-agent` | `init-course-repository` | репозиторий, `course.yaml`, `AGENTS.md`, заготовка CI |
 | Архитектор курса | `course-architect-agent` | `create-rp` | `syllabus/rp.*`, `normative.yml`, `outcomes.yml` |
 | Архитектор курса | `course-architect-agent` | `create-ktp` | `syllabus/ktp.*`, заготовки занятий |
-| Планировщик | `course-planner-agent` | `build-course-plan` | `plan.yml`, `README.md` |
-| Лектор | `lecturer-agent` | `write-deep-lecture` | `lecture-NN.md` |
-| Практик | `practitioner-agent` | `write-guided-practice` | `practice-NN.md`, `selfwork-NN.md` |
-| Презентатор | `presenter-agent` | `build-presentation` | `presentation-NN.md` |
-| Сборщик презентации | `presentation-html-agent` | `build-presentation-html` | `presentations/built/<lesson-id>/` |
-| Сборщик доски | `presentation-board-agent` | `build-presentation-board` | `board.excalidraw`, `board.png`, `board.url` |
-| Сборщик УМК | `umk-agent` | `assemble-umk` | `dist/umk/umk.md`, `umk.docx` |
+| Архитектор курса | `course-architect-agent` | `build-course-plan` | `plan.yml`, `README.md` |
+| Контент | `content-agent` | `write-deep-lecture` | `lecture-NN.md` |
+| Контент | `content-agent` | `write-guided-practice` | `practice-NN.md`, `selfwork-NN.md` |
+| Контент | `content-agent` | `build-presentation` | `presentation-NN.md` |
+| Контент | `content-agent` | `build-presentation-html` | `presentations/built/<lesson-id>/` |
+| Контент | `content-agent` | `build-presentation-board` | `board.excalidraw`, `board.png`, `board.url` |
+| Сборщик УМК | — (скрипт) | `scripts/build_umk.py` | `dist/umk/umk.md`, `umk.docx` |
 | Сборщик сайта | — (скрипт) | `scripts/build_site.py` | `dist/site/`, `dist/pdf/*.pdf`, `dist/umk/umk.pdf` |
-| Методист | `methodist-agent` | — | отчёт по рубрике, без правки файлов |
-| Слепой студент | `student-agent` | — | `docs/student-run-<id>.md`: где практика непроходима |
+| Методист | `methodist-agent` | — | отчёт по рубрике, без правки материалов |
+| Слепой студент | `methodist-agent` (режим студента) | — | `docs/student-run-<id>.md` |
 
 Модель — настройка, а не часть содержания. Она задаётся профилем в
 `.agents/model-profiles.yml` и применяется
@@ -83,7 +83,7 @@ course-<slug>/
 Требования к модели, поведение без vision и shell, протокол сравнения моделей —
 `docs/model-portability.md`. Менять модель роли — решение преподавателя.
 
-Сейчас все десять агентов запускаются на одной бесплатной тестовой модели
+Сейчас все три агента запускаются на одной бесплатной тестовой модели
 `opencode-go/deepseek-v4.1-flash`. Модель явно записана в каждом
 `.opencode/agents/*.md`; профили `deepseek`, `now`, `quality`, `hybrid`
 лежат в `.agents/model-profiles.yml` и пока не применяются. Разводить модели
@@ -102,7 +102,7 @@ course-<slug>/
 | КТП | `methodist-agent`, рубрика `_shared/rubrics/rp-ktp.md` | часы семестра сходятся, практика идёт после лекции-опоры, нет раздела без практики |
 | Входной контроль | `course-architect-agent` + `scripts/preflight.py` | ФГОС, учебный план и шаблон РП на месте и читаются; у каждого документа помечен источник (`repo`/`user`/`internet`) и дата сверки |
 | КТП ↔ РП | `scripts/check_ktp.py` | часы по видам сходятся, компетенции МДК покрыты, практика не раньше лекции-опоры |
-| Материал | `methodist-agent`, рубрика `material-lecture` / `material-practice` / `material-presentation` + `scripts/check_materials.py` + `scripts/exec_examples.py` + прогон `student-agent` | оценки по шкале 1–5 не ниже порогов; стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
+| Материал | `methodist-agent`, рубрика `material-lecture` / `material-practice` / `material-presentation` + `scripts/check_materials.py` + `scripts/exec_examples.py` + прогон в режиме студента | оценки по шкале 1–5 не ниже порогов; стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
 | УМК | `methodist-agent`, рубрика «оформление» + `scripts/build_umk.py` | титул заполнен, состав выпуска перечислен, приложения и источники на месте; сборка без ошибок |
 | Публикация | CI + `scripts/check_links.py` | сайт собран из тех же Markdown, PDF напечатан из HTML, битых локальных ссылок нет |
 | Статусы | `scripts/pipeline.py audit` | ни одного материала в `unverified`, `rejected`, `stale` или `awaiting-student`: проверка привязана к версии текста |

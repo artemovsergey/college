@@ -37,10 +37,10 @@ RESULTS = ROOT / "evals" / "results.jsonl"
 RUBRICS = ROOT / ".agents" / "skills" / "_shared" / "rubrics"
 
 PRODUCER = {
-    "lecture": ("lecturer-agent", "write-deep-lecture"),
-    "practice": ("practitioner-agent", "write-guided-practice"),
-    "selfwork": ("practitioner-agent", "write-guided-practice"),
-    "presentation": ("presenter-agent", "build-presentation"),
+    "lecture": ("content-agent", "write-deep-lecture"),
+    "practice": ("content-agent", "write-guided-practice"),
+    "selfwork": ("content-agent", "write-guided-practice"),
+    "presentation": ("content-agent", "build-presentation"),
     "rp-ktp": ("course-architect-agent", "create-rp"),
 }
 THRESHOLD_ROW = re.compile(r"^\|\s*`([a-z][a-z0-9_-]*)`\s*\|([^|]+)\|\s*(\d+|n/a)\s*\|", re.M)
@@ -135,7 +135,7 @@ def cmd_show(args: argparse.Namespace) -> int:
         print(f"ERROR: кейса «{args.case}» нет")
         return 2
     kind = str(case.get("kind", "lecture"))
-    agent, skill = PRODUCER.get(kind, ("lecturer-agent", "write-deep-lecture"))
+    agent, skill = PRODUCER.get(kind, ("content-agent", "write-deep-lecture"))
     print(f"Кейс: {case['id']} ({kind}, занятие {case.get('lesson', '—')})")
     print(f"Рубрика: {case.get('rubric')}")
     print(f"\nПостановка:\n{str(case.get('brief', '')).strip()}\n")

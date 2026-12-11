@@ -70,3 +70,17 @@ profiles:
 #   3. прогнать замер: одно занятие двумя профилями, сравнить ворота, находки
 #      методиста, время и стоимость;
 #   4. записать результат в docs/model-portability.md, раздел «Замеры».
+
+  # Три роли нового контура: архитектор, контент, методист.
+  three:
+    description: "Архитектор GLM, контент MiniMax, методист Kimi"
+    roles:
+      course-architect-agent: opencode-go/glm-5.4
+      content-agent: opencode-go/minimax-m4
+      methodist-agent: opencode-go/kimi-k3.1-pro
+
+  # Все роли на DeepSeek V4.1 Flash — базовый профиль эксперимента.
+  flash:
+    description: "Все агенты на deepseek-v4.1-flash"
+    roles:
+      "*": opencode-go/deepseek-v4.1-flash

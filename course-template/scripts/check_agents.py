@@ -20,19 +20,19 @@ MODEL = re.compile(r"^model:\s*(\S+)\s*$", re.MULTILINE)
 
 
 def agent_files() -> list[Path]:
-    files = sorted((ROOT / ".opencode" / "agents").glob("*.md"))
-    global_agents = Path.home() / ".config" / "opencode" / "agents"
-    if global_agents.is_dir():
-        files += sorted(global_agents.glob("*.md"))
-    return files
+    return sorted((ROOT / ".opencode" / "agents").glob("*.md"))
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--expect", help="ожидаемая модель для всех агентов")
+    parser.add_argument("--global", dest="include_global", action="store_true",
+                        help="дополнительно проверить ~/.config/opencode/agents")
     args = parser.parse_args()
 
     files = agent_files()
+    if args.include_global:
+        files += sorted((Path.home() / ".config" / "opencode" / "agents").glob("*.md"))
     if not files:
         print("ERROR: не найдено ни одного агента в .opencode/agents")
         return 2
