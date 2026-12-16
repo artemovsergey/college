@@ -22,6 +22,7 @@ MODEL = re.compile(r"^model:\s*(\S+)\s*$", re.MULTILINE)
 REGISTRY = Path(".opencode") / "agents" / "models.yml"
 REQUIRED_SKILLS = (
     "init-course-repository",
+    "draft-course-plan",
     "create-rp",
     "create-ktp",
     "build-course-plan",

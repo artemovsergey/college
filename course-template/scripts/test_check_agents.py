@@ -17,6 +17,7 @@ from pathlib import Path
 GATE = Path(__file__).with_name("check_agents.py")
 SKILLS = (
     "init-course-repository",
+    "draft-course-plan",
     "create-rp",
     "create-ktp",
     "build-course-plan",
