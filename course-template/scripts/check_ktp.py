@@ -55,10 +55,29 @@ def course_mdk() -> str:
 
 def rp_section_for(rp: dict, code: str) -> dict | None:
     target = norm(code)
-    for section in rp.get("sections") or []:
-        if norm(section.get("mdk", "")) == target:
-            return section
-    return None
+    sections = [
+        section
+        for section in rp.get("sections") or []
+        if norm(section.get("mdk", "")) == target
+    ]
+    if not sections:
+        return None
+    hours = {
+        key: sum(as_int((section.get("hours") or {}).get(key)) or 0
+                 for section in sections)
+        for key in ("total", "theory", "practice", "selfstudy")
+    }
+    course_hours = rp.get("hours") or {}
+    if as_int(course_hours.get("mdk_total")) is not None:
+        hours = {
+            "total": as_int(course_hours.get("mdk_total")),
+            "theory": as_int(course_hours.get("theory")) or 0,
+            "practice": as_int(course_hours.get("practice")) or 0,
+            "selfstudy": as_int(course_hours.get("selfstudy")) or 0,
+        }
+    merged = dict(sections[0])
+    merged["hours"] = hours
+    return merged
 
 
 def as_int(value: object) -> int | None:

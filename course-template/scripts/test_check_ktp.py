@@ -104,6 +104,36 @@ class KtpScopeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("scope", result.stdout)
 
+    def test_mdk_total_sums_all_rp_sections(self) -> None:
+        data = yaml.safe_load((self.root / "syllabus" / "rp.yml").read_text(encoding="utf-8"))
+        data["sections"] = [
+            {
+                "mdk": "МДК 01.03",
+                "title": "Основы",
+                "hours": {"total": 4, "theory": 2, "practice": 2, "selfstudy": 0},
+                "outcomes": ["ПК 1.1"],
+            },
+            {
+                "mdk": "МДК 01.03",
+                "title": "Продолжение",
+                "hours": {"total": 4, "theory": 2, "practice": 2, "selfstudy": 0},
+                "outcomes": ["ПК 1.1"],
+            },
+        ]
+        write(self.root / "syllabus" / "rp.yml", data)
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("ошибок нет", result.stdout)
+
+    def test_mdk_total_prefers_rp_hours(self) -> None:
+        data = yaml.safe_load((self.root / "syllabus" / "rp.yml").read_text(encoding="utf-8"))
+        data["hours"] = {"mdk_total": 8, "theory": 4, "practice": 4, "selfstudy": 0}
+        data["sections"][0]["hours"]["total"] = 6
+        write(self.root / "syllabus" / "rp.yml", data)
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("ошибок нет", result.stdout)
+
     def test_mdk_total_must_match_rp(self) -> None:
         data = yaml.safe_load((self.root / "syllabus" / "ktp.yml").read_text(encoding="utf-8"))
         data["scope"]["mdk_total"] = 10
