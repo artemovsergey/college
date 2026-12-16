@@ -27,7 +27,7 @@ Markdown и YAML — единственный источник правды. DOC
 | Этап | Кто делает | Выход | Ворота |
 |---|---|---|---|
 | 1. Репозиторий | `course-architect-agent` / `init-course-repository` | репозиторий, `course.yaml`, `docs/init-report.md` | `check_repo.py` |
-| 2. РП | `course-architect-agent` / `create-rp` | `rp.yml`, `rp.md`, `rp.docx`, нормативка, матрица | `preflight.py`, методист |
+| 2. РП | `course-architect-agent` / `draft-course-plan` → `create-rp` | сначала `thematic-plan.yml`/`md`, затем `rp.yml`, `rp.md`, `rp.docx`, нормативка, матрица | `check_thematic_plan.py`, `preflight.py`, методист |
 | 3. КТП | `course-architect-agent` / `create-ktp` | `ktp.yml`, `ktp.md`, `ktp.docx`, заготовки занятий | `check_ktp.py`, методист |
 | 4. План | `course-architect-agent` / `build-course-plan` | `plan.yml`, `README.md` | `build_plan.py --check` |
 | 5. Материалы | `content-agent` / скилл по `kind` | `course/**/*.md`, эталоны, презентации | `check_materials.py`, `exec_examples.py`, методист |

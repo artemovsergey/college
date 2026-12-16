@@ -1,6 +1,7 @@
 # Контракт начального контура
 
-Общие правила для скиллов `init-course-repository`, `create-rp`, `create-ktp`.
+Общие правила для скиллов `init-course-repository`, `draft-course-plan`,
+`create-rp`, `create-ktp`.
 Скилл ссылается на этот файл и не повторяет его у себя.
 
 ## Источник правды
@@ -8,6 +9,7 @@
 | Факт | Где живёт | Кто пишет |
 |------|-----------|-----------|
 | Метаданные, часы, стек и источник стека | `course.yaml` | `init-course-repository` |
+| План курса (тематический план) | `syllabus/thematic-plan.yml`, `syllabus/thematic-plan.md` | `draft-course-plan` |
 | Рабочая программа | `syllabus/rp.yml`, `syllabus/rp.md` | `create-rp` |
 | Календарно-тематический план | `syllabus/ktp.yml`, `syllabus/ktp.md` | `create-ktp` |
 | Нормативные документы | `syllabus/normative/`, `syllabus/normative.yml` | `create-rp` |
@@ -27,6 +29,7 @@ course-<slug>/
 ├─ course.yaml
 ├─ plan.yml
 ├─ syllabus/
+│  ├─ thematic-plan.md / thematic-plan.yml
 │  ├─ rp.md / rp.yml / rp.docx
 │  ├─ ktp.md / ktp.yml / ktp.docx
 │  ├─ normative.yml
@@ -64,8 +67,9 @@ course-<slug>/
 - Версия ФГОС, профстандарта и учебного плана фиксируется в реестре.
 - Roadmap.sh, вакансии и программы вузов нужны для актуальности стека и
   примеров. В тексте они помечаются как «не нормативно».
-- Стек по умолчанию берётся из примерной образовательной программы (ПООП,
-  `kind: poop`). Свой стек (`stack_source: custom`) — только по явному ответу
+- Стек из примерной образовательной программы (ПООП, `kind: poop`) — стартовый:
+  окончательный фиксируется в утверждённом `syllabus/thematic-plan.yml` и
+  `course.yaml`. Свой стек (`stack_source: custom`) — только по явному ответу
   преподавателя; если стек не задан, агент не придумывает технологии.
 
 ## Часы
@@ -118,6 +122,7 @@ course-<slug>/
 | Этап | Кто проверяет | Критерий |
 |------|---------------|----------|
 | Репозиторий | `course-architect-agent` | структура на месте, `course.yaml` валиден, секретов нет |
+| План курса | `course-architect-agent` + `scripts/check_thematic_plan.py` | разделы и часы сходятся, стек согласован с `course.yaml`, у источников есть provenance, нет заглушек |
 | РП | `methodist-agent`, рубрика «РП/КТП» | часы сходятся, компетенции покрыты, разделы шаблона на месте, нет заглушек |
 | КТП | `methodist-agent`, рубрика «РП/КТП» | часы семестра сходятся, практика после лекции, нет раздела без практики |
 | Материал | `methodist-agent`, рубрика «материал» | структура, факты, код и визуалы соответствуют скиллу |

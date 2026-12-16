@@ -8,6 +8,8 @@
 ## 1. Что является источником правды
 
 - `course.yaml` — метаданные, часы, стек и источник стека (`stack_source`).
+- `syllabus/thematic-plan.yml` и `thematic-plan.md` — план курса: разделы,
+  темы, часы, стек и источники до РП; утверждается преподавателем.
 - `syllabus/rp.yml` — рабочая программа в структурированном виде.
 - `syllabus/ktp.yml` — календарно-тематический план.
 - `course/**/*.md` — содержание занятий; у каждого файла есть frontmatter.
@@ -24,10 +26,11 @@
 Если факт встречается в двух местах, прав тот файл, который выше в этом списке.
 `plan.yml` пересобирается из `ktp.yml` и frontmatter, а не наоборот.
 
-Стек по умолчанию берётся из примерной образовательной программы (ПООП).
-Свой стек — только явный ответ преподавателя, зафиксированный в
-`course.yaml` как `stack_source: custom`; если стек не задан, технологии не
-придумываются.
+Стек из примерной образовательной программы (ПООП) — стартовый. Окончательный
+стек фиксируется в утверждённом плане курса (`syllabus/thematic-plan.yml`) и
+`course.yaml`; свой стек — только явный ответ преподавателя, зафиксированный
+как `stack_source: custom`. Roadmap.sh и вакансии нужны для актуальности, но
+помечаются «не нормативно»; если стек не задан, технологии не придумываются.
 
 ## 2. Структура
 
@@ -38,6 +41,7 @@ course-<slug>/
 ├─ course.yaml
 ├─ plan.yml                 # генерируется
 ├─ syllabus/
+│  ├─ thematic-plan.md / thematic-plan.yml
 │  ├─ rp.md / rp.yml / rp.docx
 │  ├─ ktp.md / ktp.yml / ktp.docx
 │  ├─ normative.yml
@@ -69,6 +73,7 @@ course-<slug>/
 | Роль | Агент | Скилл | Результат |
 |------|-------|-------|-----------|
 | Архитектор курса | `course-architect-agent` | `init-course-repository` | репозиторий, `course.yaml`, `AGENTS.md`, заготовка CI |
+| Архитектор курса | `course-architect-agent` | `draft-course-plan` | `syllabus/thematic-plan.*`, решение по стеку |
 | Архитектор курса | `course-architect-agent` | `create-rp` | `syllabus/rp.*`, `normative.yml`, `outcomes.yml` |
 | Архитектор курса | `course-architect-agent` | `create-ktp` | `syllabus/ktp.*`, заготовки занятий |
 | Архитектор курса | `course-architect-agent` | `build-course-plan` | `plan.yml`, `README.md` |
@@ -98,6 +103,7 @@ course-<slug>/
 | Этап | Кто проверяет | Критерий |
 |------|---------------|----------|
 | Репозиторий | `course-architect-agent` | структура на месте, обязательные поля `course.yaml`, часы сходятся, секретов нет; нормативка — предупреждения |
+| План курса | `course-architect-agent` + `scripts/check_thematic_plan.py` | разделы и часы сходятся, стек согласован с `course.yaml`, у источников есть provenance, нет заглушек |
 | РП | `methodist-agent`, рубрика `_shared/rubrics/rp-ktp.md` | часы сходятся, компетенции покрыты, разделы шаблона на месте, нет `{{ }}` и `TODO` |
 | КТП | `methodist-agent`, рубрика `_shared/rubrics/rp-ktp.md` | часы семестра сходятся, практика идёт после лекции-опоры, нет раздела без практики |
 | Входной контроль перед РП | `course-architect-agent` + `scripts/preflight.py` | ФГОС, учебный план и шаблон РП на месте и читаются; у каждого документа помечен источник (`repo`/`user`/`internet`) и дата сверки |
@@ -106,7 +112,7 @@ course-<slug>/
 | Материал | `methodist-agent`, рубрика `material-lecture` / `material-practice` / `material-presentation` + `scripts/check_materials.py` + `scripts/exec_examples.py` + прогон в режиме студента | оценки по шкале 1–5 не ниже порогов; стиль по `docs/writing-style.md`: нет повторов, обрезки и шаблонных фраз; шаги практики проверяемы; слайды с заметками и визуалами |
 | УМК | `methodist-agent`, рубрика `_shared/rubrics/umk-layout.md` + `scripts/build_umk.py` | титул заполнен, состав выпуска перечислен, приложения и источники на месте; сборка без ошибок |
 | Публикация | CI + `scripts/pipeline.py audit` + `scripts/check_links.py` | все материалы проверены и привязаны к версии, сайт собран из тех же Markdown, PDF напечатан из сайта, битых локальных ссылок нет |
-| Утверждение | преподаватель + `scripts/pipeline.py approve` | РП, КТП и план утверждены, `object_sha` совпадает с текущим файлом |
+| Утверждение | преподаватель + `scripts/pipeline.py approve` | план курса, РП, КТП и план сборки утверждены, `object_sha` совпадает с текущим файлом |
 | Статусы | `scripts/pipeline.py audit` | ни одного материала в `unverified`, `rejected`, `stale` или `awaiting-student`: проверка привязана к версии текста |
 | Единство правил | `scripts/check_docs_drift.py` | рубрика не скопирована в агента или скилл, конфиги не разошлись, отчёты ссылаются на актуальную рубрику |
 
@@ -172,7 +178,7 @@ course-<slug>/
 | Строгий аудит статусов | `python3 scripts/pipeline.py audit` (`--no-strict` — мягкий режим) |
 | Что делать дальше | `python3 scripts/pipeline.py next` (`--apply` — с прогоном ворот) |
 | Цикл до готовности | `python3 scripts/pipeline.py run --yes` (`--once`, `--stage`, `--lesson`, `--dry-run`) |
-| Утвердить РП, КТП или план | `python3 scripts/pipeline.py approve <rp\|ktp\|plan> --by "ФИО"` |
+| Утвердить план курса, РП, КТП или план | `python3 scripts/pipeline.py approve <thematic-plan\|rp\|ktp\|plan> --by "ФИО"` |
 | Отпечаток файла для `object_sha` | `python3 scripts/pipeline.py sha <файл>` |
 | РП ↔ КТП | `python3 scripts/check_ktp.py` |
 | Материалы (корень репозитория) | `python3 scripts/check_materials.py .` |
@@ -182,7 +188,7 @@ course-<slug>/
 | Ссылки | `python3 scripts/check_links.py` |
 | Сборка УМК | `python3 scripts/build_umk.py` |
 | Сайт и PDF | `python3 scripts/build_site.py --no-pdf` |
-| Тесты ворот | `python3 scripts/test_pipeline_state.py`, `python3 scripts/test_docs_drift.py`, `python3 scripts/test_check_materials.py`, `python3 scripts/test_check_repo.py`, `python3 scripts/test_preflight.py`, `python3 scripts/test_exec_examples.py` |
+| Тесты ворот | `python3 scripts/test_pipeline_state.py`, `python3 scripts/test_check_thematic_plan.py`, `python3 scripts/test_docs_drift.py`, `python3 scripts/test_check_materials.py`, `python3 scripts/test_check_repo.py`, `python3 scripts/test_preflight.py`, `python3 scripts/test_exec_examples.py` |
 
 Модель ни одна из команд не запускает: содержание пишут агенты, проверяют
 скрипты. Это разделение — не бюрократия, а то, что делает проверку
