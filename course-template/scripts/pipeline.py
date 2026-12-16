@@ -77,6 +77,7 @@ TRUSTED_REVIEWER = re.compile(
 REVIEW_FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 APPROVALS_FILE = "docs/approvals.yml"
 APPROVAL_OBJECTS = {
+    "thematic-plan": "syllabus/thematic-plan.yml",
     "rp": "syllabus/rp.md",
     "ktp": "syllabus/ktp.md",
     "plan": "plan.yml",
@@ -98,7 +99,7 @@ STAGE_KEYS = {0: "repo", 1: "rp", 2: "ktp", 3: "plan", 4: "materials", 5: "umk",
 def stage_no(stage: int | None) -> str:
     """Номер этапа для человека: этапы нумеруются с единицы."""
     return str(stage + 1) if isinstance(stage, int) else "?"
-RETURN_KEYWORDS = {"repo", "rp", "ktp", "plan", "umk", "publish", "none"}
+RETURN_KEYWORDS = {"repo", "thematic-plan", "rp", "ktp", "plan", "umk", "publish", "none"}
 KIND_RUBRICS = {
     "lecture": "material-lecture@1",
     "practice": "material-practice@1",
@@ -694,7 +695,7 @@ def approval_ready(key: str) -> tuple[bool, str]:
 
 
 def approve_command(key: str, by: str) -> int:
-    """Записать утверждение преподавателя для rp/ktp/plan."""
+    """Записать утверждение преподавателя для thematic-plan/rp/ktp/plan."""
     if key not in APPROVAL_OBJECTS:
         print(f"ERROR: утверждать можно только {', '.join(APPROVAL_OBJECTS)}")
         return 2
@@ -702,11 +703,19 @@ def approve_command(key: str, by: str) -> int:
     if not by:
         print("ERROR: укажите преподавателя: --by \"ФИО\"")
         return 2
-    checks = {1: stage1_ready, 2: stage2_ready, 3: stage3_ready}
-    stage = {"rp": 1, "ktp": 2, "plan": 3}[key]
-    ok, reason = checks[stage]()
+    if key == "thematic-plan":
+        ok, reason = thematic_plan_ready()
+    else:
+        stage = {"rp": 1, "ktp": 2, "plan": 3}[key]
+        ok, reason = {1: stage1_ready, 2: stage2_ready, 3: stage3_ready}[stage]()
     if not ok:
         print(f"ERROR: {reason}")
+        return 1
+    if key == "rp" and thematic_plan_required() and not approval_ready("thematic-plan")[0]:
+        print(
+            "ERROR: сначала утвердите план курса: "
+            "python3 scripts/pipeline.py approve thematic-plan --by \"ФИО\""
+        )
         return 1
     object_rel = APPROVAL_OBJECTS[key]
     material = ROOT / object_rel
@@ -759,6 +768,39 @@ def repo_ready() -> tuple[bool, str]:
     return False, detail
 
 
+def thematic_plan_required() -> bool:
+    return (
+        (ROOT / "syllabus" / "thematic-plan.yml").exists()
+        or not (ROOT / "syllabus" / "rp.md").exists()
+    )
+
+
+def thematic_plan_ready() -> tuple[bool, str]:
+    plan = ROOT / APPROVAL_OBJECTS["thematic-plan"]
+    md = ROOT / "syllabus" / "thematic-plan.md"
+    if not plan.exists():
+        return False, "план курса не собран: нет syllabus/thematic-plan.yml"
+    if not md.exists():
+        return False, "план курса не оформлен: нет syllabus/thematic-plan.md"
+    return True, ""
+
+
+def thematic_plan_target() -> Target:
+    return Target(
+        1,
+        "thematic-plan",
+        "План курса",
+        "план курса не утверждён",
+        agent="course-architect-agent",
+        skill="draft-course-plan",
+        object="syllabus/thematic-plan.md",
+        report_stem="thematic-plan",
+        report_key="thematic-plan",
+        approval_key="thematic-plan",
+        gates=["python3 scripts/check_thematic_plan.py"],
+    )
+
+
 def stage1_ready() -> tuple[bool, str]:
     for rel in ("syllabus/rp.md", "syllabus/rp.yml"):
         if not (ROOT / rel).exists():
@@ -805,6 +847,12 @@ def target_for_stage(stage: int) -> Target:
             gates=["python3 scripts/check_repo.py"],
         )
     if stage == 1:
+        if (
+            thematic_plan_required()
+            and not approval_ready("rp")[0]
+            and not approval_ready("thematic-plan")[0]
+        ):
+            return thematic_plan_target()
         ok, reason = stage1_ready()
         approved, approval_reason = (True, "")
         if ok:
@@ -1002,6 +1050,8 @@ def target_for_lesson(lesson: dict[str, Any], state: str, reason: str) -> Target
 
 
 def target_for_key(key: str) -> Target | None:
+    if key == "thematic-plan":
+        return thematic_plan_target()
     aliases = {
         "repo": 0,
         "rp": 1,
@@ -1090,6 +1140,8 @@ def locate_target(
 
 
 def target_done(target: Target) -> tuple[bool, str]:
+    if target.stage == 1 and target.key == "thematic-plan":
+        return thematic_plan_ready()
     if target.stage == 0:
         return repo_ready()
     if target.stage == 3:
@@ -1732,6 +1784,8 @@ def report_return_to(target: Target) -> str:
 
 
 def target_rank(key: str) -> tuple[int, int] | None:
+    if key == "thematic-plan":
+        return 1, -2
     stage = {"repo": 0, "rp": 1, "ktp": 2, "plan": 3, "umk": 5, "publish": 6}.get(key)
     if stage is not None:
         return stage, -1
@@ -2587,7 +2641,7 @@ def main() -> int:
         "  audit [--no-strict]\n"
         "  state [--json]\n"
         "  sha <файл>\n"
-        "  approve <rp|ktp|plan> --by \"ФИО\"\n"
+        "  approve <thematic-plan|rp|ktp|plan> --by \"ФИО\"\n"
         "  run [--yes] [--once] [--dry-run] [--stage 1..7] [--lesson <id>]\n"
         "      [--max-attempts 3] [--max-steps 60] [--timeout 3600]\n"
         "      [--agent-cmd opencode]"

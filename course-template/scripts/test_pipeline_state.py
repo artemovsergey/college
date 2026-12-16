@@ -851,6 +851,68 @@ class ReportIdentityTest(unittest.TestCase):
         self.assertIn("Иванов И.И.", text)
         self.assertIn(sha(PLAN), text)
 
+    def test_thematic_plan_target_before_rp(self) -> None:
+        target = self.pipeline.target_for_stage(1)
+        self.assertEqual("thematic-plan", target.key)
+        self.assertEqual("План курса", target.title)
+        self.assertEqual("draft-course-plan", target.skill)
+        self.assertEqual("syllabus/thematic-plan.md", target.object)
+        self.assertEqual("thematic-plan", target.approval_key)
+        self.assertIn("python3 scripts/check_thematic_plan.py", target.gates)
+        self.assertLess(
+            self.pipeline.target_rank("thematic-plan"),
+            self.pipeline.target_rank("rp"),
+        )
+
+    def test_thematic_plan_not_required_when_rp_started(self) -> None:
+        self.write("syllabus/rp.md", "# РП\n")
+        self.write("syllabus/rp.yml", "schema: 1\n")
+        self.assertFalse(self.pipeline.thematic_plan_required())
+        self.assertEqual("rp", self.pipeline.target_for_stage(1).key)
+
+    def test_thematic_plan_required_when_file_exists(self) -> None:
+        self.write("syllabus/rp.md", "# РП\n")
+        self.write("syllabus/rp.yml", "schema: 1\n")
+        self.write("syllabus/thematic-plan.yml", "schema: 1\nsections: []\n")
+        self.assertTrue(self.pipeline.thematic_plan_required())
+        self.assertEqual("thematic-plan", self.pipeline.target_for_stage(1).key)
+
+    def test_approve_thematic_plan_writes_approval(self) -> None:
+        self.write("syllabus/thematic-plan.yml", "schema: 1\nsections: []\n")
+        self.write("syllabus/thematic-plan.md", "# План курса\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(
+                0, self.pipeline.approve_command("thematic-plan", "Иванов И.И.")
+            )
+        ok, _ = self.pipeline.approval_ready("thematic-plan")
+        self.assertTrue(ok)
+        text = (self.root / "docs/approvals.yml").read_text(encoding="utf-8")
+        self.assertIn("thematic-plan:", text)
+
+    def test_thematic_plan_approval_is_stale_after_change(self) -> None:
+        self.write("syllabus/thematic-plan.yml", "schema: 1\nsections: []\n")
+        self.write("syllabus/thematic-plan.md", "# План курса\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(
+                0, self.pipeline.approve_command("thematic-plan", "Иванов И.И.")
+            )
+        self.write("syllabus/thematic-plan.yml", "schema: 1\nsections:\n  - number: 1\n")
+        ok, reason = self.pipeline.approval_ready("thematic-plan")
+        self.assertFalse(ok)
+        self.assertIn("устарело", reason)
+
+    def test_approve_rp_requires_thematic_plan_approval(self) -> None:
+        self.write("syllabus/rp.md", "# РП\n")
+        self.write("syllabus/rp.yml", "schema: 1\n")
+        self.write("syllabus/thematic-plan.yml", "schema: 1\nsections: []\n")
+        original = self.pipeline.stage1_ready
+        self.pipeline.stage1_ready = lambda: (True, "")
+        self.addCleanup(setattr, self.pipeline, "stage1_ready", original)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(1, self.pipeline.approve_command("rp", "Иванов И.И."))
+        self.assertIn("thematic-plan", out.getvalue())
+
     def test_umk_requires_methodist_report(self) -> None:
         self.write("dist/umk/umk.md", "# УМК\n")
         self.assertFalse(self.pipeline.stage5_ready()[0])
@@ -861,10 +923,17 @@ class ReportIdentityTest(unittest.TestCase):
         self.assertTrue(self.pipeline.stage5_ready()[0])
 
     def test_stage_targets_have_report_keys(self) -> None:
-        expected = {1: "rp", 2: "ktp", 3: "plan", 5: "umk"}
+        expected = {1: "thematic-plan", 2: "ktp", 3: "plan", 5: "umk"}
         for stage, key in expected.items():
             target = self.pipeline.target_for_stage(stage)
             self.assertEqual(key, getattr(target, "report_key", ""))
+        self.write("syllabus/thematic-plan.yml", "schema: 1\nsections: []\n")
+        self.write("syllabus/thematic-plan.md", "# План курса\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(
+                0, self.pipeline.approve_command("thematic-plan", "Иванов И.И.")
+            )
+        self.assertEqual("rp", self.pipeline.target_for_stage(1).report_key)
 
     def test_publication_requires_strict_audit(self) -> None:
         target = self.pipeline.target_for_stage(6)
