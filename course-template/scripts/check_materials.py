@@ -524,7 +524,9 @@ def presentation_path(root: Path, lesson: dict) -> Path | None:
     if not source:
         return None
     source_path = Path(source)
-    name = source_path.stem.replace('lecture-', 'presentation-') + '.md'
+    if not source_path.stem.startswith('lecture-'):
+        return None
+    name = source_path.stem.replace('lecture-', 'presentation-', 1) + '.md'
     return root / source_path.parent / name
 
 

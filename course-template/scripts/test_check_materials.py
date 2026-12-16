@@ -234,6 +234,16 @@ class GateTest(unittest.TestCase):
             self.root / "course/chapter-01/presentation-01.md", path
         )
 
+    def test_presentation_fallback_skips_non_lecture_names(self) -> None:
+        spec = importlib.util.spec_from_file_location("materials_under_test", GATE)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["materials_under_test"] = module
+        spec.loader.exec_module(module)
+        path = module.presentation_path(
+            self.root, {"file": "course/chapter-01/1-l1.md"}
+        )
+        self.assertIsNone(path)
+
     def test_presentation_without_notes_fails(self) -> None:
         path = self.root / 'presentations/chapter-01/presentation-01.md'
         text = path.read_text(encoding='utf-8')
