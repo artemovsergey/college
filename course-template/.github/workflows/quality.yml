@@ -26,6 +26,7 @@ jobs:
           python scripts/test_check_repo.py
           python scripts/test_preflight.py
           python scripts/test_check_ktp.py
+          python scripts/test_check_thematic_plan.py
           python scripts/test_check_agents.py
           python scripts/test_build_plan.py
           python scripts/test_build_readme.py
